@@ -11,7 +11,7 @@ from bootstrap import ensure_project_interpreter
 
 ensure_project_interpreter()
 
-from flask import Flask, jsonify, render_template, request, send_file
+from flask import Flask, jsonify, render_template, request, send_file, send_from_directory
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from analytics import track_event
@@ -20,6 +20,7 @@ from qr_code.service import QRCodeRequestError, build_download_name, generate_qr
 
 MAX_REQUEST_BYTES = 3 * 1024 * 1024
 DEFAULT_CONCURRENT_RENDERS = 2
+GOOGLE_VERIFICATION_FILE = "google79a75c563a2fb2c4.html"
 
 
 def get_runtime_root() -> Path:
@@ -46,6 +47,10 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
     def index() -> str:
         track_event("server_visit")
         return render_template("index.html")
+
+    @app.get(f"/{GOOGLE_VERIFICATION_FILE}")
+    def google_verification():
+        return send_from_directory(runtime_root, GOOGLE_VERIFICATION_FILE)
 
     @app.get("/health")
     def health():
