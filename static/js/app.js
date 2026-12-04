@@ -109,10 +109,10 @@ async function handleSubmit(event) {
   i18n.setStatus("status.loading", "loading");
 
   try {
-    const { blob, downloadName } = await qrApi.generateQrCode(controller.signal);
+    const blob = await qrApi.generateQrCode(controller.signal);
     if (pendingRequest === controller) {
-      previewController.setCurrentPreview(blob, downloadName);
-      i18n.setStatus("status.previewReady", "success", { filename: downloadName });
+      previewController.setCurrentPreview(blob);
+      i18n.setStatus("status.previewReady", "success");
     }
   } catch (error) {
     if (pendingRequest === controller) {

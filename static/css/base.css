@@ -10,7 +10,7 @@
   --primary: #0f766e;
   --primary-dark: #0a5a55;
   --danger: #b9382f;
-  --success: #1f7a3d;
+  --success: #166534;
   --shadow: 0 24px 60px rgba(18, 32, 51, 0.12);
 }
 
@@ -36,4 +36,9 @@ body {
 code {
   font-family: "Consolas", "Courier New", monospace;
   font-size: 0.95em;
+}
+
+:is(button, summary, textarea, input, select):focus-visible {
+  outline: 2px solid var(--primary-dark);
+  outline-offset: 3px;
 }

@@ -15,29 +15,6 @@
     "Logo must be a valid PNG, JPEG, or WebP image.": "backend.logoFormat",
   };
 
-  function fallbackName(rawName, extension = "png") {
-    const value = (rawName || "").trim();
-    if (!value) {
-      return `qr-code.${extension}`;
-    }
-
-    return value.toLowerCase().endsWith(`.${extension}`) ? value : `${value}.${extension}`;
-  }
-
-  function extractFilename(contentDisposition) {
-    if (!contentDisposition) {
-      return null;
-    }
-
-    const utf8Match = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i);
-    if (utf8Match) {
-      return decodeURIComponent(utf8Match[1]);
-    }
-
-    const simpleMatch = contentDisposition.match(/filename="?([^";]+)"?/i);
-    return simpleMatch ? simpleMatch[1] : null;
-  }
-
   function createQrApi({ elements }) {
     async function generateQrCode(signal) {
       const formData = new FormData(elements.form);
@@ -71,12 +48,7 @@
         throw new Error(backendErrorKeys[errorMessage] || errorMessage);
       }
 
-      const blob = await response.blob();
-      const contentDisposition = response.headers.get("Content-Disposition");
-      const extension = blob.type === "image/svg+xml" ? "svg" : "png";
-      const downloadName = extractFilename(contentDisposition) || fallbackName(formData.get("filename"), extension);
-
-      return { blob, downloadName };
+      return response.blob();
     }
 
     return {

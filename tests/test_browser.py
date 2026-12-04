@@ -54,6 +54,12 @@ def test_downloaded_preview_matches_current_inputs(browser, app_url):
             page.locator("#download-button").click()
         assert downloaded.value.suggested_filename == "qr-code.svg"
 
+        page.locator("#filename").fill("Mon QR: visite.png")
+        expect(preview).to_be_visible()
+        with page.expect_download() as renamed:
+            page.locator("#download-button").click()
+        assert renamed.value.suggested_filename == "Mon-QR-visite.svg"
+
         page.evaluate("""() => {
           Object.defineProperty(navigator, 'clipboard', { value: {
             async write(items) {
@@ -83,9 +89,34 @@ def test_native_form_posts_without_adding_input_to_url(browser, app_url):
     with browser.new_page(java_script_enabled=False, accept_downloads=True) as page:
         page.goto(app_url)
         page.locator("#text").fill("private-example-value")
+        page.locator("#filename-native").fill("Native export")
         with page.expect_request("**/api/qr-code") as submitted, page.expect_download() as downloaded:
             page.locator("#submit-button").click()
         request = submitted.value
         assert request.method == "POST"
         assert not urlsplit(request.url).query
-        assert downloaded.value.suggested_filename == "qr-code.png"
+        assert downloaded.value.suggested_filename == "Native-export.png"
+
+
+@pytest.mark.parametrize("width", [320, 390, 901, 1440, 1920])
+def test_workspace_uses_desktop_columns_and_mobile_stack(browser, app_url, width):
+    with browser.new_page(locale="fr-FR", viewport={"width": width, "height": 800}) as page:
+        page.goto(app_url)
+        page.locator("summary").click()
+        form, result = [page.locator(selector).bounding_box() for selector in ("#qr-form", ".result")]
+        if width > 900:
+            assert result["x"] >= form["x"] + form["width"]
+            expect(page.locator(".preview-empty")).to_be_visible()
+        else:
+            assert result["y"] >= form["y"] + form["height"]
+            expect(page.locator(".hero-card")).to_be_visible()
+            expect(page.locator(".preview-empty")).to_be_hidden()
+        assert page.evaluate("document.documentElement.scrollWidth") == width
+
+        page.locator("#language-button").focus()
+        page.keyboard.press("Enter")
+        page.keyboard.press("Tab")
+        page.keyboard.press("Escape")
+        expect(page.locator("#language-button")).to_be_focused()
+        page.evaluate("window.scrollTo(0, 300)")
+        assert page.locator(".language-switcher").bounding_box()["y"] < 0

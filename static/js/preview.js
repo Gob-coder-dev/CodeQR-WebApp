@@ -2,6 +2,16 @@
 (function () {
   const app = window.QRApp || (window.QRApp = {});
 
+  function downloadName(value, mimeType) {
+    const extension = mimeType === "image/svg+xml" ? "svg" : "png";
+    const sanitized = value.trim()
+      .replace(/\.(png|svg)$/i, "")
+      .replace(/[<>:"/\\|?*\x00-\x1F\s]+/g, "-")
+      .replace(/-{2,}/g, "-")
+      .replace(/^[ ._-]+|[ ._-]+$/g, "");
+    return `${sanitized || "qr-code"}.${extension}`;
+  }
+
   function createPreview({ elements, setStatus }) {
     let currentPreview = null;
 
@@ -30,10 +40,10 @@
       elements.copyButton.disabled = true;
     }
 
-    function setCurrentPreview(blob, filename) {
+    function setCurrentPreview(blob) {
       clearCurrentPreview();
       const url = window.URL.createObjectURL(blob);
-      currentPreview = { blob, filename, url };
+      currentPreview = { blob, url };
       elements.previewImage.src = url;
       elements.preview.hidden = false;
       elements.downloadButton.disabled = false;
@@ -75,7 +85,8 @@
 
     function downloadCurrentPreview() {
       if (currentPreview) {
-        triggerDownload(currentPreview.blob, currentPreview.filename);
+        const { blob } = currentPreview;
+        triggerDownload(blob, downloadName(elements.filenameField.value, blob.type));
       }
     }
 

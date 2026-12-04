@@ -56,7 +56,6 @@ textarea {
 textarea:focus,
 input:focus,
 select:focus {
-  outline: none;
   border-color: rgba(15, 118, 110, 0.55);
   box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.14);
   transform: translateY(-1px);
@@ -301,7 +300,8 @@ input[type="file"] {
 }
 
 @media (max-width: 900px) {
-  .option-grid {
+  .option-grid,
+  .option-section--shapes .option-grid {
     grid-template-columns: 1fr;
   }
 }

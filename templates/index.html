@@ -13,12 +13,11 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   </head>
   <body>
-    <div class="language-switcher">
+    <header class="language-switcher">
       <button
         id="language-button"
         class="language-button"
         type="button"
-        aria-haspopup="true"
         aria-expanded="false"
         aria-controls="language-menu"
         aria-label="Changer de langue"
@@ -50,7 +49,7 @@
           <span>Espa&ntilde;ol</span>
         </button>
       </div>
-    </div>
+    </header>
 
     <main class="layout">
       <section class="hero">
@@ -68,7 +67,7 @@
         </div>
       </section>
 
-      <section class="panel">
+      <section class="panel workspace">
         <form id="qr-form" class="form" action="{{ url_for('create_qr_code') }}" method="post" enctype="multipart/form-data" novalidate>
           <fieldset class="content-section">
             <legend data-i18n="content.legend">Contenu</legend>
@@ -216,18 +215,12 @@
             </div>
           </fieldset>
 
-          <div class="field">
-            <label for="filename" data-i18n="file.label">Nom du fichier</label>
-            <input
-              id="filename"
-              name="filename"
-              type="text"
-              maxlength="80"
-              placeholder="mon-qr-code"
-              data-i18n-placeholder="file.placeholder"
-            >
-            <div id="filename-delight" class="delight-message delight-message--inline" aria-live="polite" hidden></div>
-          </div>
+          <noscript>
+            <div class="field">
+              <label for="filename-native">Nom du fichier</label>
+              <input id="filename-native" name="filename" type="text" maxlength="80" placeholder="qr-code">
+            </div>
+          </noscript>
 
           <details class="advanced-options">
             <summary>
@@ -453,26 +446,35 @@
           </button>
         </form>
 
-        <div id="preview" class="preview" hidden>
-          <div class="preview-frame">
-            <img
-              id="preview-image"
-              alt="Aper&ccedil;u du QR code g&eacute;n&eacute;r&eacute;"
-              data-i18n-alt="preview.alt"
-            >
+        <div class="result">
+          <h2 class="preview-title" data-i18n="preview.title">Aper&ccedil;u</h2>
+          <div id="preview" class="preview" hidden>
+            <div class="preview-frame">
+              <img
+                id="preview-image"
+                alt="Aper&ccedil;u du QR code g&eacute;n&eacute;r&eacute;"
+                data-i18n-alt="preview.alt"
+              >
+            </div>
+            <div class="field">
+              <label for="filename" data-i18n="file.label">Nom du fichier</label>
+              <input id="filename" type="text" maxlength="80" placeholder="qr-code" data-i18n-placeholder="file.placeholder">
+              <div id="filename-delight" class="delight-message delight-message--inline" aria-live="polite" hidden></div>
+            </div>
+            <div class="preview-actions">
+              <button id="download-button" class="preview-button preview-button--download" type="button" disabled>
+                <span data-i18n="buttons.download">T&eacute;l&eacute;charger</span>
+              </button>
+              <button id="copy-button" class="preview-button preview-button--copy" type="button" disabled>
+                <span data-i18n="buttons.copy">Copier l'image</span>
+              </button>
+            </div>
           </div>
-          <div class="preview-actions">
-            <button id="download-button" class="preview-button preview-button--download" type="button" disabled>
-              <span data-i18n="buttons.download">T&eacute;l&eacute;charger</span>
-            </button>
-            <button id="copy-button" class="preview-button preview-button--copy" type="button" disabled>
-              <span data-i18n="buttons.copy">Copier l'image</span>
-            </button>
-          </div>
-        </div>
+          <div class="preview-frame preview-empty" aria-hidden="true"></div>
 
-        <div id="status" class="status" aria-live="polite" data-i18n="status.initial">
-          G&eacute;n&eacute;rez un aper&ccedil;u, puis t&eacute;l&eacute;chargez ou copiez le QR code.
+          <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true" data-i18n="status.initial">
+            G&eacute;n&eacute;rez un aper&ccedil;u, puis t&eacute;l&eacute;chargez ou copiez le QR code.
+          </div>
         </div>
       </section>
     </main>

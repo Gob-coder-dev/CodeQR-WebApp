@@ -1,10 +1,14 @@
+:root {
+  --page-width: 1040px;
+}
+
 .layout {
-  width: min(1040px, calc(100% - 32px));
+  width: min(var(--page-width), calc(100% - 32px));
   margin: 0 auto;
-  padding: 72px 0 56px;
+  padding: 16px 0 56px;
   display: grid;
   gap: 28px;
-  grid-template-columns: minmax(0, 0.82fr) minmax(360px, 0.9fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .hero,
@@ -14,6 +18,11 @@
   border-radius: 28px;
   box-shadow: var(--shadow);
   backdrop-filter: blur(10px);
+}
+
+.preview-title,
+.preview-frame.preview-empty {
+  display: none;
 }
 
 .hero {
@@ -68,13 +77,78 @@ h1 {
 }
 
 @media (max-width: 900px) {
-  .layout {
-    grid-template-columns: 1fr;
-    padding-top: 72px;
-  }
-
   .hero,
   .panel {
     padding: 24px;
+  }
+}
+
+@media (min-width: 901px) {
+  :root {
+    --page-width: 1240px;
+  }
+
+  .hero,
+  .workspace {
+    border: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .hero {
+    padding: 0;
+  }
+
+  .hero .eyebrow,
+  .hero-card {
+    display: none;
+  }
+
+  .hero .lede {
+    max-width: 72ch;
+    margin-top: 10px;
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: 28px;
+    padding: 0;
+  }
+
+  .workspace > * {
+    min-width: 0;
+    padding: clamp(20px, 2.5vw, 32px);
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+  }
+
+  .result {
+    display: grid;
+    gap: 16px;
+  }
+
+  .preview-title {
+    display: block;
+    margin: 0;
+    font-size: 1.25rem;
+  }
+
+  .result .status {
+    grid-row: 2;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .result .preview {
+    margin: 0;
+  }
+
+  .preview[hidden] + .preview-frame.preview-empty {
+    display: grid;
   }
 }

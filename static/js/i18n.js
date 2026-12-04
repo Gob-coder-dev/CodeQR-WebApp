@@ -139,6 +139,7 @@
         button.addEventListener("click", () => {
           setLanguage(button.dataset.language);
           setLanguageMenuOpen(false);
+          elements.languageButton.focus();
         });
       });
       document.addEventListener("click", (event) => {
@@ -149,8 +150,12 @@
         setLanguageMenuOpen(false);
       });
       document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") {
+        if (event.key === "Escape" && !elements.languageMenu.hidden) {
+          const focusWasInMenu = elements.languageMenu.contains(document.activeElement);
           setLanguageMenuOpen(false);
+          if (focusWasInMenu) {
+            elements.languageButton.focus();
+          }
         }
       });
     }

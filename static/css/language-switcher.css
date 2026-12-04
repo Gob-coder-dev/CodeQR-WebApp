@@ -1,7 +1,9 @@
 .language-switcher {
-  position: fixed;
-  top: 16px;
-  right: 16px;
+  position: relative;
+  width: min(var(--page-width), calc(100% - 32px));
+  margin: 16px auto 0;
+  display: flex;
+  justify-content: flex-end;
   z-index: 20;
 }
 
@@ -19,6 +21,7 @@
 
 .language-button {
   min-width: 86px;
+  min-height: 44px;
   padding: 9px 12px;
   display: inline-flex;
   align-items: center;
