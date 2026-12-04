@@ -1,7 +1,7 @@
 // Contextual easter eggs. Search "delight" to adjust these frontend-only rules.
 (function () {
   const app = window.QRApp || (window.QRApp = {});
-  const ownSiteHost = "qr-code-converter.onrender.com";
+  const ownSiteHost = window.location.hostname;
   const resetBurstWindowMs = 10000;
 
   function createDelights({ elements, colorUtils, formOptions, i18n }) {
@@ -17,7 +17,7 @@
 
       const candidates = [trimmedValue];
       if (trimmedValue.startsWith("/")) {
-        candidates.push(`https://${ownSiteHost}${trimmedValue}`);
+        candidates.push(`${window.location.origin}${trimmedValue}`);
       }
       if (/^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(trimmedValue)) {
         candidates.push(`http://${trimmedValue}`);

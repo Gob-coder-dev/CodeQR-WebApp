@@ -2,7 +2,7 @@
 
 A small Flask web app that generates customizable QR codes from links, text, Wi-Fi credentials, email, phone, SMS, contact cards, or locations.
 
-The app does not store submitted QR code content. It renders a web page, accepts form input, generates the QR code on the server, and returns an image preview that can be downloaded or copied from the browser. If optional Supabase analytics are enabled, the app only stores minimal event counters such as `server_visit` and `qr_generated`.
+The app renders the page, generates QR codes from submitted content on the server, and returns downloadable PNG or SVG images. Generation uses no application database. Saved styles are stored in the user's browser.
 
 ## Features
 
@@ -18,16 +18,15 @@ The app does not store submitted QR code content. It renders a web page, accepts
 - supports logo size, resolution quality, error correction, and margin size
 - displays readability warnings for risky settings
 - sanitizes the output file name automatically
-- ready for local development, Docker, and Render
+- ready for local development, Docker, and o2switch hosting
 
 ## Tech Stack
 
 - Python 3
 - Flask for the web app
 - `qrcode` + Pillow to generate PNG and SVG QR codes
-- Waitress for production serving
-- Docker for deployment packaging
-- optional Supabase events for lightweight usage analytics
+- Phusion Passenger on o2switch
+- Waitress for standalone serving and Docker
 
 ## Project Structure
 
@@ -37,8 +36,6 @@ The app does not store submitted QR code content. It renders a web page, accepts
 |-- bootstrap.py
 |-- Dockerfile
 |-- LICENSE
-|-- analytics.py
-|-- render.yaml
 |-- serve.py
 |-- qr_payload.py
 |-- qr_service.py
@@ -74,7 +71,6 @@ The app does not store submitted QR code content. It renders a web page, accepts
 |       |-- preview.js
 |       `-- qr-api.js
 `-- tests/
-    |-- test_analytics.py
     |-- test_app.py
     |-- test_qr_payload.py
     `-- test_qr_service.py
@@ -150,72 +146,16 @@ Open:
 http://127.0.0.1:10000
 ```
 
-## Deploy on Render
+## Deploy on o2switch
 
-This repository now includes:
+o2switch serves the app through Phusion Passenger. The Flask WSGI callable is `app` in `app.py`.
 
-- a `Dockerfile`
-- a `render.yaml`
-- a `/health` endpoint for Render health checks
+1. Place the project sources in the application's directory. Keep the Google verification file at the project root.
+2. For a new installation, use **Setup Python App** in cPanel. Set **Application Root** to the project directory, select the website's domain, and set **Application Startup File** to `app.py` and **Application Entry Point** to `app`. The existing deployment uses Python 3.11.
+3. Activate the virtual environment using the command shown in cPanel and run `python -m pip install -r requirements.txt`.
+4. Restart the application in cPanel and confirm that `/health` returns `{"status":"ok"}`.
 
-### Recommended setup
-
-1. Push this repository to GitHub.
-2. In Render, create a new Blueprint or Web Service from the repository.
-3. Let Render build from the included `Dockerfile`.
-4. Use `/health` as the health check path.
-
-If you use the included `render.yaml`, Render can read the service definition directly from the repo root.
-
-### Optional Analytics
-
-For minimal server-side counters, create this Supabase table:
-
-```sql
-create table public.analytics_events (
-  id bigint generated always as identity primary key,
-  created_at timestamptz not null default now(),
-  event_name text not null check (
-    event_name in ('server_visit', 'qr_generated')
-  )
-);
-
-alter table public.analytics_events enable row level security;
-
-create index analytics_events_created_at_idx
-on public.analytics_events (created_at desc);
-
-create index analytics_events_event_name_idx
-on public.analytics_events (event_name);
-```
-
-Then add these Render environment variables:
-
-```text
-SUPABASE_URL=https://xxxxx.supabase.co
-SUPABASE_SECRET_KEY=sb_secret_xxxxx
-ANALYTICS_ENABLED=true
-```
-
-The secret key must stay server-side only. When enabled, the app queues a `server_visit` event for `/` and a `qr_generated` event after a successful `/api/qr-code` generation. A single background worker sends events to Supabase. Analytics are best effort and events can be dropped when the queue is full or delivery fails.
-
-Useful Supabase queries:
-
-```sql
-select event_name, count(*) as total
-from public.analytics_events
-group by event_name;
-```
-
-```sql
-select
-  date_trunc('day', created_at)::date as day,
-  event_name,
-  count(*) as total
-from public.analytics_events
-group by day, event_name
-order by day desc;
-```
+[o2switch's Python deployment guide](https://faq.o2switch.fr/cpanel/logiciels/hebergement-python-multi-version/)
 
 ## Usage
 
@@ -270,7 +210,6 @@ Frontend behavior is split by responsibility:
 
 Backend QR generation is split by responsibility:
 
-- `analytics.py`: optional Supabase event tracking for server visits and successful QR generations.
 - `qr_code/options.py`: constants, request errors, option resolution, color validation, and file-name sanitization.
 - `qr_code/rendering.py`: module/eye drawing, color masks, logo preparation, and SVG shape helpers.
 - `qr_code/export.py`: PNG/SVG byte generation.

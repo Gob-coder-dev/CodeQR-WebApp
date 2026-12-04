@@ -9,12 +9,12 @@ from threading import BoundedSemaphore
 
 from bootstrap import ensure_project_interpreter
 
-ensure_project_interpreter()
+if __name__ == "__main__":
+    ensure_project_interpreter()
 
 from flask import Flask, jsonify, render_template, request, send_file, send_from_directory
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from analytics import track_event
 from qr_code.payload import build_qr_payload
 from qr_code.service import QRCodeRequestError, build_download_name, generate_qr_file
 
@@ -45,7 +45,6 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
 
     @app.get("/")
     def index() -> str:
-        track_event("server_visit")
         return render_template("index.html")
 
     @app.get(f"/{GOOGLE_VERIFICATION_FILE}")
@@ -108,7 +107,6 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
         )
         download_name = build_download_name(filename, extension)
 
-        track_event("qr_generated")
         return send_file(
             io.BytesIO(image_bytes),
             mimetype=mimetype,
