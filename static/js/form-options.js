@@ -234,14 +234,10 @@
       return true;
     }
 
-    function captureAdvancedOptions() {
-      if (!validateColors()) {
-        return null;
-      }
-
+    function readAdvancedOptions() {
       const options = Object.fromEntries(Object.entries(optionFields).map(([key, field]) => [key, field.value]));
       for (const [key, [picker, hex]] of Object.entries(colorFields)) {
-        options[key] = colorUtils.normalizeHexColor(hex.value) ?? picker.value;
+        options[key] = colorUtils.normalizeHexColor(hex.value) ?? picker.value.toUpperCase();
       }
       if (elements.errorCorrectionField.disabled) {
         options.errorCorrection = correctionWithoutLogo;
@@ -249,6 +245,28 @@
       options.logoSize = elements.logoSizeField.value;
       options.transparentBackground = elements.transparentBackgroundField.checked;
       return options;
+    }
+
+    function hasCustomAdvancedOptions() {
+      if (logoFile) {
+        return true;
+      }
+
+      const options = readAdvancedOptions();
+      return Object.entries(defaultOptions).some(([key, defaultValue]) => {
+        if (
+          key === "logoSize" ||
+          (key === "foregroundColor2" && !colorUtils.usesGradientColor()) ||
+          (key === "backgroundColor" && options.transparentBackground)
+        ) {
+          return false;
+        }
+        return options[key] !== (key in colorFields ? defaultValue.toUpperCase() : defaultValue);
+      });
+    }
+
+    function captureAdvancedOptions() {
+      return validateColors() ? readAdvancedOptions() : null;
     }
 
     function applyAdvancedOptions(options, file = null) {
@@ -279,6 +297,7 @@
       applyAdvancedOptions,
       captureAdvancedOptions,
       getLogoFile,
+      hasCustomAdvancedOptions,
       normalizeFilename,
       normalizeText,
       resetAdvancedOptions,

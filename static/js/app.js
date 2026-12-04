@@ -40,7 +40,6 @@ const elements = {
   logoSizeField: document.querySelector("#logo-size"),
   logoSizeOutput: document.querySelector("#logo-size-output"),
   resetOptionsButton: document.querySelector("#reset-options"),
-  savedStyles: document.querySelector("#saved-styles"),
   readabilityWarnings: document.querySelector("#readability-warnings"),
   preview: document.querySelector("#preview"),
   previewImage: document.querySelector("#preview-image"),
@@ -81,7 +80,7 @@ const delights = QRApp.createDelights({
   i18n,
 });
 const savedStyles = QRApp.createSavedStyles({
-  root: elements.savedStyles,
+  root: elements.form.querySelector(".advanced-content"),
   formOptions,
   i18n,
   onApply() {
@@ -150,12 +149,13 @@ function clearErrorStatus() {
 }
 
 function handleFormActivity(event) {
-  if (elements.savedStyles.contains(event.target) || event.target === elements.filenameField) {
+  if (event.target.closest("#saved-style-dialog") || event.target === elements.filenameField) {
     return;
   }
   clearErrorStatus();
   invalidatePreview();
   formOptions.updateReadabilityWarnings();
+  savedStyles.updateSaveAvailability();
   if (colorUtils.isColorControl(event.target)) {
     return;
   }
@@ -216,6 +216,7 @@ elements.removeLogoButton.addEventListener("click", () => {
   invalidatePreview();
   formOptions.updateReadabilityWarnings();
   savedStyles.updateLogoAvailability();
+  savedStyles.updateSaveAvailability();
   elements.logoField.focus();
 });
 elements.downloadButton.addEventListener("click", previewController.downloadCurrentPreview);
@@ -224,6 +225,7 @@ elements.resetOptionsButton.addEventListener("click", () => {
   invalidatePreview();
   formOptions.resetAdvancedOptions();
   savedStyles.updateLogoAvailability();
+  savedStyles.updateSaveAvailability();
   delights.registerResetClick();
   delights.evaluate();
 });

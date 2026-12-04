@@ -4,10 +4,12 @@
   margin: 16px auto 0;
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   z-index: 20;
 }
 
 .language-button,
+.theme-button,
 .language-menu button {
   appearance: none;
   border: 1px solid var(--line);
@@ -15,7 +17,7 @@
   font: inherit;
   font-weight: 800;
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--surface);
   cursor: pointer;
 }
 
@@ -27,7 +29,30 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  box-shadow: 0 12px 28px rgba(18, 32, 51, 0.1);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.theme-button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--primary-ink);
+}
+
+.theme-button:hover {
+  background: var(--accent-soft);
+}
+
+.theme-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.theme-button[aria-pressed="true"] .theme-moon,
+.theme-button[aria-pressed="false"] .theme-sun {
+  display: none;
 }
 
 .language-menu {
@@ -38,8 +63,8 @@
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: rgba(255, 252, 246, 0.96);
-  box-shadow: 0 18px 36px rgba(18, 32, 51, 0.14);
+  background: var(--panel);
+  box-shadow: 0 18px 36px rgb(0 0 0 / 0.17);
 }
 
 .language-menu button {
@@ -55,8 +80,8 @@
 
 .language-menu button:hover,
 .language-menu button[aria-current="true"] {
-  background: rgba(15, 118, 110, 0.11);
-  color: var(--primary-dark);
+  background: var(--accent-soft);
+  color: var(--primary-ink);
 }
 
 .language-flag-slot {

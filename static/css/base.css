@@ -1,17 +1,35 @@
 :root {
-  --bg: #f7f1e7;
-  --bg-accent: #e7efe4;
-  --panel: rgba(255, 252, 246, 0.92);
-  --ink: #122033;
-  --muted: #4f5f71;
-  --line: rgba(15, 118, 110, 0.48);
-  --line-soft: rgba(15, 118, 110, 0.34);
-  --line-strong: rgba(15, 118, 110, 0.68);
-  --primary: #0f766e;
-  --primary-dark: #0a5a55;
-  --danger: #b9382f;
-  --success: #166534;
-  --shadow: 0 24px 60px rgba(18, 32, 51, 0.12);
+  color-scheme: light dark;
+  --bg: light-dark(#fff2ee, #211b1b);
+  --panel: light-dark(#fffaf8, #302626);
+  --section: light-dark(#fff5f1, #382d2d);
+  --surface: light-dark(#fffdfc, #261e1e);
+  --ink: light-dark(#372321, #fff1ed);
+  --muted: light-dark(#66504e, #d6bbb6);
+  --line: light-dark(#b77c72, #96706a);
+  --line-soft: light-dark(#e2bdb5, #72524e);
+  --line-strong: light-dark(#a36c63, #ae827b);
+  --primary: light-dark(#b53930, #ff8d79);
+  --primary-ink: light-dark(#943029, #ffa897);
+  --on-primary: light-dark(#fff, #2b1917);
+  --accent-soft: light-dark(#fce4dd, #50302c);
+  --status-bg: light-dark(#f5e9e5, #443534);
+  --danger: light-dark(#a22825, #ffaaa0);
+  --danger-bg: light-dark(#fbe6e3, #512d2b);
+  --success: light-dark(#245642, #9bd6ba);
+  --success-bg: light-dark(#e6f4eb, #253d33);
+  --warning: light-dark(#79440c, #ffd194);
+  --warning-bg: light-dark(#fff0db, #462f20);
+  --warning-line: light-dark(#be8a4c, #ac7a49);
+  --shadow: 0 24px 60px light-dark(rgb(67 32 28 / 0.12), rgb(0 0 0 / 0.30));
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 * {
@@ -27,10 +45,7 @@ body {
   min-height: 100vh;
   font-family: "Trebuchet MS", "Gill Sans", sans-serif;
   color: var(--ink);
-  background:
-    radial-gradient(circle at top left, rgba(15, 118, 110, 0.16), transparent 36%),
-    radial-gradient(circle at bottom right, rgba(199, 91, 61, 0.18), transparent 30%),
-    linear-gradient(135deg, var(--bg), var(--bg-accent));
+  background: var(--bg);
 }
 
 code {
@@ -39,6 +54,6 @@ code {
 }
 
 :is(button, summary, textarea, input, select):focus-visible {
-  outline: 2px solid var(--primary-dark);
+  outline: 2px solid var(--primary);
   outline-offset: 3px;
 }

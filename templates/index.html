@@ -4,16 +4,35 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
     <title>G&eacute;n&eacute;rateur de QR code personnalis&eacute; | PixelLabo</title>
     <meta
       name="description"
       content="Cr&eacute;ez des QR codes PNG ou SVG pour liens, Wi-Fi, email, t&eacute;l&eacute;phone, SMS, contact et localisation, avec couleurs, formes, logo, correction d'erreur et marge personnalisables."
     >
     <link rel="icon" href="{{ url_for('static', filename='icon.png') }}" type="image/png" sizes="64x64">
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   </head>
   <body>
     <header class="language-switcher">
+      <button
+        id="theme-button"
+        class="theme-button"
+        type="button"
+        aria-label="Th&egrave;me sombre"
+        data-i18n-aria-label="theme.darkMode"
+        aria-pressed="false"
+        hidden
+      >
+        <svg class="theme-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.8 15.1a8.9 8.9 0 0 1-11.9-11.9 9 9 0 1 0 11.9 11.9Z"/>
+        </svg>
+        <svg class="theme-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/>
+        </svg>
+      </button>
       <button
         id="language-button"
         class="language-button"
@@ -69,10 +88,6 @@
 
       <section class="panel workspace">
         <form id="qr-form" class="form" action="{{ url_for('create_qr_code') }}" method="post" enctype="multipart/form-data" novalidate>
-          <div class="settings-tabs" role="tablist" aria-label="R&eacute;glages du QR code" data-i18n-aria-label="editor.settings" hidden>
-            <button id="content-tab" type="button" role="tab" aria-selected="true" aria-controls="content-panel" data-i18n="content.legend">Contenu</button>
-            <button id="appearance-tab" type="button" role="tab" aria-selected="false" aria-controls="appearance-panel" tabindex="-1" data-i18n="editor.appearance">Apparence</button>
-          </div>
           <fieldset class="content-section">
             <legend data-i18n="content.legend">Contenu</legend>
 
@@ -232,37 +247,19 @@
             </summary>
 
             <div class="advanced-content">
-              <fieldset id="saved-styles" class="option-section saved-styles" hidden>
-                <legend data-i18n="styles.title">Styles enregistr&eacute;s</legend>
-                <p class="hint" data-i18n="styles.local">Les styles sont conserv&eacute;s dans ce navigateur.</p>
-                <div id="saved-style-picker" class="saved-style-editor" hidden>
-                  <div class="field">
-                    <label for="saved-style-select" data-i18n="styles.choose">Style &agrave; appliquer</label>
-                    <select id="saved-style-select" disabled></select>
-                  </div>
-                  <div class="saved-style-actions">
-                    <button id="saved-style-apply" class="secondary-button" type="button" data-i18n="styles.apply" disabled>Appliquer</button>
-                    <button id="saved-style-rename" class="secondary-button" type="button" data-i18n="styles.rename" disabled>Renommer</button>
-                    <button id="saved-style-delete" class="secondary-button" type="button" data-i18n="styles.delete" disabled>Supprimer</button>
-                  </div>
+              <div id="saved-style-library" hidden>
+                <div class="saved-style-toolbar">
+                  <details id="saved-style-picker">
+                    <summary data-i18n="styles.title">Styles enregistr&eacute;s</summary>
+                    <div class="saved-style-menu">
+                      <ul id="saved-style-list" class="saved-style-list"></ul>
+                      <button id="saved-style-manage" type="button" aria-haspopup="dialog" data-i18n="styles.manage" disabled>G&eacute;rer les styles&hellip;</button>
+                    </div>
+                  </details>
                 </div>
-                <button id="saved-style-new" class="secondary-button" type="button" data-i18n="styles.new" disabled>Enregistrer le style actuel</button>
-                <div id="saved-style-editor" class="saved-style-editor" hidden>
-                  <div class="field">
-                    <label for="saved-style-name" data-i18n="styles.name">Nom du style</label>
-                    <input id="saved-style-name" type="text" maxlength="60" aria-describedby="saved-style-status">
-                  </div>
-                  <label id="saved-style-logo-option" class="checkbox-field" for="saved-style-logo" hidden>
-                    <input id="saved-style-logo" type="checkbox">
-                    <span data-i18n="styles.logo">Inclure le logo actuel</span>
-                  </label>
-                  <div class="saved-style-actions">
-                    <button id="saved-style-save" class="secondary-button" type="button" data-i18n="styles.save">Enregistrer</button>
-                    <button id="saved-style-cancel" class="secondary-button" type="button" data-i18n="styles.cancel">Annuler</button>
-                  </div>
-                </div>
-                <p id="saved-style-status" class="hint saved-style-status" role="status" aria-live="polite" aria-atomic="true"></p>
-              </fieldset>
+                <p id="saved-style-picker-status" class="hint saved-style-status" role="status" aria-atomic="true"></p>
+              </div>
+
               <fieldset class="option-section option-section--format">
                 <legend data-i18n="advanced.formatLegend">Format et qualit&eacute;</legend>
 
@@ -467,9 +464,10 @@
                 </div>
               </fieldset>
 
-              <details class="technical-options editor-disclosure" hidden>
-                <summary data-i18n="editor.technical">Marge et correction d'erreur</summary>
-              </details>
+              <div id="saved-style-creation" hidden>
+                <button id="saved-style-new" class="secondary-button" type="button" aria-haspopup="dialog" data-i18n="styles.newButton" disabled>Enregistrer ces r&eacute;glages comme style&hellip;</button>
+                <p id="saved-style-status" class="hint saved-style-status" role="status" aria-atomic="true"></p>
+              </div>
 
               <div class="reset-row">
                 <button id="reset-options" class="secondary-button" type="button">
@@ -477,6 +475,31 @@
                 </button>
                 <span id="reset-delight" class="reset-delight" hidden></span>
               </div>
+
+              <dialog id="saved-style-dialog" class="saved-style-dialog" aria-labelledby="saved-style-dialog-title">
+                <h2 id="saved-style-dialog-title" tabindex="-1"></h2>
+                <div id="saved-style-manager" class="saved-style-dialog-content" hidden>
+                  <p class="hint" data-i18n="styles.local">Les styles sont conserv&eacute;s dans ce navigateur.</p>
+                  <ul id="saved-style-manage-list" class="saved-style-list"></ul>
+                  <button id="saved-style-close" class="secondary-button" type="button" data-i18n="styles.close">Fermer</button>
+                </div>
+                <div id="saved-style-editor" class="saved-style-dialog-content" hidden>
+                  <p id="saved-style-reuse" class="hint" data-i18n="styles.reuseHint">R&eacute;utilisez ces r&eacute;glages sur vos prochains QR codes. Le contenu de chaque QR se saisit s&eacute;par&eacute;ment.</p>
+                <div class="field">
+                    <label for="saved-style-name" data-i18n="styles.name">Nom du style</label>
+                    <input id="saved-style-name" type="text" maxlength="60" aria-describedby="saved-style-dialog-status">
+                  </div>
+                  <label id="saved-style-logo-option" class="checkbox-field" for="saved-style-logo" hidden>
+                    <input id="saved-style-logo" type="checkbox">
+                    <span data-i18n="styles.logo">Inclure le logo actuel</span>
+                  </label>
+                  <div class="saved-style-actions">
+                    <button id="saved-style-save" class="button" type="button" data-i18n="styles.save">Enregistrer</button>
+                    <button id="saved-style-cancel" class="secondary-button" type="button" data-i18n="styles.cancel">Annuler</button>
+                  </div>
+                </div>
+                <p id="saved-style-dialog-status" class="hint saved-style-status" role="status" aria-atomic="true"></p>
+              </dialog>
             </div>
           </details>
 

@@ -100,14 +100,43 @@ def test_native_form_posts_without_adding_input_to_url(browser, app_url):
         assert downloaded.value.suggested_filename == "Native-export.png"
 
 
+def test_theme_follows_system_and_remembers_manual_choice_in_cookie(browser, app_url):
+    with browser.new_page(locale="fr-FR", color_scheme="dark", viewport={"width": 390, "height": 844}) as page:
+        page.goto(app_url)
+        body = page.locator("body")
+        toggle = page.get_by_role("button", name="Thème sombre")
+        expect(body).to_have_css("background-color", "rgb(33, 27, 27)")
+        expect(toggle).to_have_attribute("aria-pressed", "true")
+        expect(toggle.locator(".theme-sun")).to_be_visible()
+        assert not page.context.cookies()
+
+        page.emulate_media(color_scheme="light")
+        expect(body).to_have_css("background-color", "rgb(255, 242, 238)")
+        expect(toggle).to_have_attribute("aria-pressed", "false")
+        expect(toggle.locator(".theme-moon")).to_be_visible()
+        assert not page.context.cookies()
+
+        toggle.press("Enter")
+        expect(body).to_have_css("background-color", "rgb(33, 27, 27)")
+        assert [(cookie["name"], cookie["value"]) for cookie in page.context.cookies()] == [("qr_theme", "dark")]
+        page.reload()
+        expect(body).to_have_css("background-color", "rgb(33, 27, 27)")
+        expect(toggle).to_have_attribute("aria-pressed", "true")
+
+        page.emulate_media(color_scheme="dark")
+        toggle.click()
+        expect(body).to_have_css("background-color", "rgb(255, 242, 238)")
+        assert [(cookie["name"], cookie["value"]) for cookie in page.context.cookies()] == [("qr_theme", "light")]
+        page.reload()
+        expect(body).to_have_css("background-color", "rgb(255, 242, 238)")
+        expect(toggle).to_have_attribute("aria-pressed", "false")
+
+
 @pytest.mark.parametrize("width", [320, 390, 901, 1440, 1920])
 def test_workspace_uses_desktop_columns_and_mobile_stack(browser, app_url, width):
     with browser.new_page(locale="fr-FR", viewport={"width": width, "height": 800}) as page:
         page.goto(app_url)
-        if width > 900:
-            page.locator("#appearance-tab").click()
-        else:
-            page.locator(".advanced-options > summary").click()
+        page.locator(".advanced-options > summary").click()
         form, result = [page.locator(selector).bounding_box() for selector in ("#qr-form", ".result")]
         if width > 900:
             assert result["x"] >= form["x"] + form["width"]
@@ -132,8 +161,7 @@ def test_desktop_can_update_and_download_without_scrolling_back(browser, app_url
     with browser.new_page(locale="fr-FR", viewport=viewport) as page:
         page.goto(app_url)
         page.locator("#text").fill("https://example.com")
-        page.locator("#appearance-tab").click()
-        page.locator(".technical-options > summary").click()
+        page.locator(".advanced-options > summary").click()
         page.locator("#border-size").select_option("small")
         page.locator("#reset-options").scroll_into_view_if_needed()
         scroll_before = page.evaluate("window.scrollY")
@@ -164,33 +192,70 @@ def test_desktop_can_update_and_download_without_scrolling_back(browser, app_url
         assert downloaded.value.suggested_filename == "Mon-QR.svg"
 
 
-def test_editor_tabs_reveal_invalid_fields_and_keep_values_when_resized(browser, app_url):
+def test_advanced_options_keep_content_visible_and_state_when_resized(browser, app_url):
     with browser.new_page(viewport={"width": 1366, "height": 768}) as page:
         page.goto(app_url)
-        content = page.locator("#content-tab")
-        appearance = page.locator("#appearance-tab")
-        content.press("ArrowRight")
-        expect(appearance).to_be_focused()
-        expect(appearance).to_have_attribute("aria-selected", "true")
-        expect(page.locator("#text")).to_be_hidden()
-
+        advanced = page.locator(".advanced-options > summary")
+        expect(page.locator("#text")).to_be_visible()
+        expect(page.locator("#foreground-color-hex")).to_be_hidden()
         submit = page.locator("#submit-button")
         submit.click()
-        expect(content).to_have_attribute("aria-selected", "true")
         expect(page.locator("#text")).to_be_focused()
         page.locator("#text").fill("Resize test")
-        appearance.click()
-        page.locator("#foreground-color-hex").fill("#003366")
+        advanced.click()
+        expect(page.locator("#text")).to_be_visible()
+        color = page.locator("#foreground-color-hex")
+        color.fill("invalid")
+        advanced.click()
+        submit.click()
+        expect(color).to_be_focused()
+        color.fill("#003366")
 
         page.set_viewport_size({"width": 390, "height": 844})
-        expect(appearance).to_be_hidden()
+        expect(color).to_be_visible()
         expect(page.locator("#text")).to_have_value("Resize test")
-        expect(page.locator("#foreground-color-hex")).to_have_value("#003366")
+        expect(color).to_have_value("#003366")
         expect(page.locator("#qr-form #submit-button")).to_be_visible()
         page.set_viewport_size({"width": 1366, "height": 768})
-        expect(appearance).to_have_attribute("aria-selected", "true")
-        expect(page.locator("#foreground-color-hex")).to_have_value("#003366")
+        expect(color).to_be_visible()
+        expect(color).to_have_value("#003366")
         expect(page.locator(".result #submit-button")).to_be_visible()
+
+
+def test_saving_a_style_requires_non_default_settings(browser, app_url):
+    with browser.new_page(viewport={"width": 1366, "height": 768}) as page:
+        page.goto(app_url)
+        save = page.locator("#saved-style-new")
+        expect(save).to_be_hidden()
+        page.locator(".advanced-options > summary").click()
+        page.locator("#saved-style-picker > summary").click()
+        expect(page.locator("#saved-style-list li")).to_have_count(0)
+        manage = page.locator("#saved-style-manage")
+        expect(manage).to_be_visible()
+        expect(manage).to_be_disabled()
+        expect(save).to_be_visible()
+        expect(save).to_be_disabled()
+        page.locator("#text").fill("Content alone")
+        expect(save).to_be_disabled()
+
+        color = page.locator("#foreground-color-hex")
+        color.fill("#003366")
+        expect(save).to_be_enabled()
+        color.fill("000000")
+        expect(save).to_be_disabled()
+
+        logo = io.BytesIO()
+        Image.new("RGB", (40, 40), "red").save(logo, "PNG")
+        page.locator("#logo").set_input_files({"name": "mark.png", "mimeType": "image/png", "buffer": logo.getvalue()})
+        expect(save).to_be_enabled()
+        page.locator("#remove-logo").click()
+        expect(save).to_be_disabled()
+
+        page.locator(".export-options > summary").click()
+        page.locator("#output-format").select_option("svg")
+        expect(save).to_be_enabled()
+        page.locator("#reset-options").click()
+        expect(save).to_be_disabled()
 
 
 def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, app_url):
@@ -210,10 +275,12 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
 
         def save_style(name, with_logo=False):
             page.locator("#saved-style-new").click()
+            expect(page.get_by_role("dialog", name="Save current style")).to_be_visible()
             page.locator("#saved-style-name").fill(name)
             if with_logo:
                 page.locator("#saved-style-logo").check()
             page.locator("#saved-style-save").click()
+            expect(page.locator("#saved-style-dialog")).to_be_hidden()
             expect(page.locator("#saved-style-status")).to_have_text(f"Style “{name}” saved.")
 
         save_style("Plain blue")
@@ -221,9 +288,9 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
         page.reload()
         page.locator(".advanced-options > summary").click()
         page.locator("#text").fill("https://example.org/new-content")
-        page.locator("#saved-style-select").select_option(label="Branded")
-        page.locator("#saved-style-apply").click()
-        expect(page.locator("#saved-style-status")).to_contain_text("applied")
+        page.locator("#saved-style-picker > summary").click()
+        page.get_by_role("button", name="Branded", exact=True).click()
+        expect(page.locator("#saved-style-picker-status")).to_contain_text("applied")
         expect(page.locator("#qr-type")).to_have_value("text")
         expect(page.locator("#text")).to_have_value("https://example.org/new-content")
         expect(page.locator("#wifi-password")).to_have_value("")
@@ -243,9 +310,9 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
 
         assert "<image " in preview_svg()
 
-        page.locator("#saved-style-select").select_option(label="Plain blue")
         expect(page.locator("#preview")).to_be_visible()
-        page.locator("#saved-style-apply").click()
+        page.locator("#saved-style-picker > summary").click()
+        page.get_by_role("button", name="Plain blue", exact=True).click()
         expect(page.locator("#preview")).to_be_hidden()
         expect(page.locator("#saved-logo-name")).to_be_hidden()
         expect(page.locator("#error-correction")).to_have_value("quartile")
@@ -259,11 +326,14 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
 def test_saved_styles_rename_validate_and_delete(browser, app_url):
     with browser.new_page(locale="en-US") as page:
         page.goto(app_url)
-        page.locator("#appearance-tab").click()
+        page.locator(".advanced-options > summary").click()
+        page.locator("#border-size").select_option("small")
+        picker = page.locator("#saved-style-picker > summary")
         page.locator("#saved-style-new").click()
         page.locator("#saved-style-save").click()
         status = page.locator("#saved-style-status")
-        expect(status).to_have_text("Enter a name for the style.")
+        dialog_status = page.locator("#saved-style-dialog-status")
+        expect(dialog_status).to_have_text("Enter a name for the style.")
         page.locator("#saved-style-name").fill("Example")
         page.locator("#saved-style-name").press("Enter")
         expect(status).to_contain_text("saved")
@@ -271,31 +341,39 @@ def test_saved_styles_rename_validate_and_delete(browser, app_url):
         page.locator("#saved-style-new").click()
         page.locator("#saved-style-name").fill("example")
         page.locator("#saved-style-save").click()
-        expect(status).to_have_text("A style already has this name.")
+        expect(dialog_status).to_have_text("A style already has this name.")
         page.locator("#saved-style-cancel").click()
 
-        page.locator("#saved-style-rename").click()
+        picker.press("Enter")
+        expect(page.get_by_role("button", name="Example", exact=True)).to_be_visible()
+        page.locator("#saved-style-manage").click()
+        page.get_by_role("button", name="Rename Example").click()
+        expect(page.get_by_role("dialog", name="Rename “Example”")).to_be_visible()
         page.locator("#saved-style-name").fill("Renamed")
         page.locator("#saved-style-save").click()
-        expect(status).to_contain_text("Renamed")
+        picker_status = page.locator("#saved-style-picker-status")
+        expect(picker_status).to_contain_text("Renamed")
         page.reload()
-        page.locator("#appearance-tab").click()
-        page.locator("#saved-style-select").select_option(label="Renamed")
+        page.locator(".advanced-options > summary").click()
+        picker.click()
+        expect(page.get_by_role("button", name="Renamed", exact=True)).to_be_visible()
+        page.locator("#saved-style-manage").click()
         page.once("dialog", lambda dialog: dialog.accept())
-        page.locator("#saved-style-delete").click()
-        expect(status).to_contain_text("deleted")
+        page.get_by_role("button", name="Delete Renamed").click()
+        expect(picker_status).to_contain_text("deleted")
         page.reload()
-        page.locator("#appearance-tab").click()
-        expect(page.locator("#saved-style-picker")).to_be_hidden()
+        page.locator(".advanced-options > summary").click()
+        picker.click()
+        expect(page.locator("#saved-style-list li")).to_have_count(0)
+        expect(page.locator("#saved-style-manage")).to_be_disabled()
 
 
 def test_generation_still_works_when_style_storage_is_unavailable(browser, app_url):
     with browser.new_page(locale="en-US") as page:
         page.add_init_script("Object.defineProperty(window, 'indexedDB', { get() { throw new Error('Storage disabled'); } })")
         page.goto(app_url)
-        page.locator("#appearance-tab").click()
+        page.locator(".advanced-options > summary").click()
         expect(page.locator("#saved-style-status")).to_contain_text("unavailable")
-        page.locator("#content-tab").click()
         page.locator("#text").fill("Generate without browser storage")
         page.locator("#submit-button").click()
         expect(page.locator("#preview")).to_be_visible()

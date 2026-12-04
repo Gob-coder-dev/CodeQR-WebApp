@@ -22,6 +22,7 @@
     linear-gradient(-45deg, transparent 75%, rgba(18, 32, 51, 0.04) 75%);
   background-position: 0 0, 0 10px, 10px -10px, -10px 0;
   background-size: 20px 20px;
+  background-color: #fffaf8;
 }
 
 .preview-frame img {
@@ -43,19 +44,20 @@
   padding: 11px 16px;
   font: inherit;
   font-weight: 800;
-  color: #fff;
+  color: var(--on-primary);
   cursor: pointer;
   transition: transform 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
 }
 
 .preview-button--download {
-  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-  box-shadow: 0 12px 24px rgba(15, 118, 110, 0.22);
+  background: var(--primary);
+  box-shadow: 0 12px 24px color-mix(in srgb, var(--primary) 23%, transparent);
 }
 
 .preview-button--copy {
-  background: #243247;
-  box-shadow: 0 12px 24px rgba(36, 50, 71, 0.18);
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 .preview-button:hover:not(:disabled) {
@@ -64,7 +66,9 @@
 
 .preview-button:disabled {
   cursor: not-allowed;
-  background: rgba(79, 95, 113, 0.42);
+  background: var(--status-bg);
+  border-color: transparent;
+  color: var(--muted);
   box-shadow: none;
   opacity: 0.72;
   transform: none;
@@ -129,8 +133,8 @@
 
 .result-controls:has(#download-button:not(:disabled)) .button {
   border: 1px solid var(--line);
-  background: #fff;
-  color: var(--primary-dark);
+  background: var(--surface);
+  color: var(--primary-ink);
   box-shadow: none;
 }
 

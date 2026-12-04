@@ -41,65 +41,109 @@
   }
 
   function createSavedStyles({ root, formOptions, i18n, onApply }) {
-    const select = root.querySelector("#saved-style-select");
+    const library = root.querySelector("#saved-style-library");
     const picker = root.querySelector("#saved-style-picker");
+    const pickerToggle = picker.querySelector("summary");
+    const list = root.querySelector("#saved-style-list");
+    const manage = root.querySelector("#saved-style-manage");
+    const create = root.querySelector("#saved-style-new");
+    const creation = root.querySelector("#saved-style-creation");
+    const dialog = root.querySelector("#saved-style-dialog");
+    const title = root.querySelector("#saved-style-dialog-title");
+    const manager = root.querySelector("#saved-style-manager");
+    const manageList = root.querySelector("#saved-style-manage-list");
+    const close = root.querySelector("#saved-style-close");
     const editor = root.querySelector("#saved-style-editor");
+    const reuseHint = root.querySelector("#saved-style-reuse");
     const nameField = root.querySelector("#saved-style-name");
     const logoOption = root.querySelector("#saved-style-logo-option");
     const includeLogo = root.querySelector("#saved-style-logo");
+    const saveButton = root.querySelector("#saved-style-save");
+    const cancel = root.querySelector("#saved-style-cancel");
     const status = root.querySelector("#saved-style-status");
-    const actions = Object.fromEntries(["apply", "rename", "delete", "new", "save", "cancel"].map(
-      (key) => [key, root.querySelector(`#saved-style-${key}`)],
-    ));
-    let records = [];
+    const pickerStatus = root.querySelector("#saved-style-picker-status");
+    const dialogStatus = root.querySelector("#saved-style-dialog-status");
     let ready = false;
     let busy = false;
-    let editingId = null;
-    let editorTrigger = actions.new;
+    let editing = null;
     let message = null;
 
     function updateText() {
-      if (select.options.length) {
-        select.options[0].textContent = i18n.translate("styles.chooseOne");
+      const titleKey = !manager.hidden ? "styles.manageTitle" : editing ? "styles.renameTitle" : "styles.new";
+      title.textContent = i18n.translate(titleKey, { name: editing?.name });
+      for (const target of [status, pickerStatus, dialogStatus]) {
+        const current = message?.target === target ? message : null;
+        target.textContent = current ? i18n.translate(current.key, current.params) : "";
+        target.dataset.state = current?.type || "info";
       }
-      status.textContent = message ? i18n.translate(message.key, message.params) : "";
     }
 
-    function notify(key, type = "info", params = {}) {
-      message = key ? { key, params } : null;
-      status.dataset.state = type;
+    function notify(key, type = "info", params = {}, inlineStatus = status) {
+      message = key ? { key, type, params, target: dialog.open ? dialogStatus : inlineStatus } : null;
       nameField.setAttribute("aria-invalid", String(key === "styles.duplicate" || key === "styles.nameRequired"));
       updateText();
     }
 
+    function updateSaveAvailability() {
+      create.disabled = busy || !ready || !formOptions.hasCustomAdvancedOptions();
+    }
+
     function updateControls() {
-      const unavailable = busy || !ready;
-      select.disabled = unavailable || !editor.hidden || records.length === 0;
-      actions.apply.disabled = actions.rename.disabled = actions.delete.disabled = select.disabled || !select.value;
-      actions.new.disabled = unavailable || !editor.hidden;
-      nameField.disabled = includeLogo.disabled = actions.save.disabled = actions.cancel.disabled = unavailable;
+      const controls = [...picker.querySelectorAll("button"), ...dialog.querySelectorAll("button, input")];
+      for (const control of controls) {
+        control.disabled = busy || !ready || (control === manage && list.childElementCount === 0);
+      }
+      updateSaveAvailability();
     }
 
     function updateLogoAvailability() {
-      logoOption.hidden = editingId !== null || !formOptions.getLogoFile();
+      logoOption.hidden = editing !== null || !formOptions.getLogoFile();
       if (logoOption.hidden) {
         includeLogo.checked = false;
       }
     }
 
-    async function refresh(id = select.value) {
-      const stored = await useStore("readonly", (store) => store.getAll());
-      records = stored.filter((record) => record.version === schemaVersion && record.options && typeof record.name === "string");
-      picker.hidden = records.length === 0;
-      select.replaceChildren(new Option("", ""), ...records.map((record) => new Option(record.name, record.id)));
-      select.value = String(id);
-      if (select.selectedIndex === -1) {
-        select.selectedIndex = 0;
-      }
-      updateText();
+    function action(text, handler) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = text;
+      button.addEventListener("click", handler);
+      return button;
     }
 
-    async function run(operation) {
+    function styleChoice(record) {
+      const item = document.createElement("li");
+      item.append(action(record.name, () => apply(record.id)));
+      return item;
+    }
+
+    function managementRow(record) {
+      const item = document.createElement("li");
+      const name = document.createElement("span");
+      name.id = `saved-style-label-${record.id}`;
+      name.textContent = record.name;
+      const actions = document.createElement("div");
+      actions.className = "saved-style-actions";
+      for (const [key, handler] of [["rename", () => openEditor(record)], ["delete", () => remove(record)]]) {
+        const button = action(i18n.translate(`styles.${key}`), handler);
+        button.id = `saved-style-${key}-${record.id}`;
+        button.className = "secondary-button";
+        button.dataset.i18n = `styles.${key}`;
+        button.setAttribute("aria-labelledby", `${button.id} ${name.id}`);
+        actions.append(button);
+      }
+      item.append(name, actions);
+      return item;
+    }
+
+    async function refresh() {
+      const stored = await useStore("readonly", (store) => store.getAll());
+      const records = stored.filter((record) => record.version === schemaVersion && record.options && typeof record.name === "string");
+      list.replaceChildren(...records.map(styleChoice));
+      manageList.replaceChildren(...records.map(managementRow));
+    }
+
+    async function run(operation, inlineStatus = status) {
       if (busy) {
         return;
       }
@@ -108,23 +152,39 @@
       try {
         await operation();
       } catch (error) {
-        notify(error?.name === "ConstraintError" ? "styles.duplicate" : "styles.storageError", "error");
+        notify(error?.name === "ConstraintError" ? "styles.duplicate" : "styles.storageError", "error", {}, inlineStatus);
       } finally {
         busy = false;
         updateControls();
       }
     }
 
-    function openEditor(record, trigger) {
-      editingId = record?.id ?? null;
-      editorTrigger = trigger;
+    function openEditor(record = null) {
+      editing = record;
+      manager.hidden = true;
+      editor.hidden = false;
+      reuseHint.hidden = record !== null;
       nameField.value = record?.name ?? "";
       includeLogo.checked = false;
-      editor.hidden = false;
       notify(null);
       updateLogoAvailability();
-      updateControls();
+      if (!dialog.open) {
+        dialog.showModal();
+      }
       nameField.focus();
+    }
+
+    function openManager() {
+      picker.open = false;
+      editing = null;
+      manager.hidden = false;
+      editor.hidden = true;
+      notify(null);
+      if (!dialog.open) {
+        pickerToggle.focus({ preventScroll: true });
+        dialog.showModal();
+      }
+      title.focus();
     }
 
     async function save() {
@@ -135,25 +195,22 @@
         return;
       }
       const nameKey = name.toLowerCase();
-      const id = editingId;
-      const options = id === null ? formOptions.captureAdvancedOptions() : null;
-      if (id === null && !options) {
+      const record = editing;
+      const options = record ? null : formOptions.captureAdvancedOptions();
+      if (!record && !options) {
         notify("styles.invalidColors", "error");
         return;
       }
-      const logo = id === null && includeLogo.checked ? formOptions.getLogoFile() : null;
+      const logo = !record && includeLogo.checked ? formOptions.getLogoFile() : null;
       if (logo && !formOptions.validateLogo()) {
         notify("validation.logoSize", "error");
         return;
       }
 
       await run(async () => {
-        let savedId = id;
-        if (id === null) {
-          savedId = await useStore("readwrite", (store) => store.add({ version: schemaVersion, name, nameKey, options, logo }));
-        } else {
+        if (record) {
           const current = await useStore("readwrite", (store) => {
-            const request = store.get(id);
+            const request = store.get(record.id);
             request.onsuccess = () => {
               if (request.result) {
                 store.put({ ...request.result, name, nameKey });
@@ -163,66 +220,88 @@
           });
           if (!current) {
             await refresh();
-            editor.hidden = true;
-            notify("styles.missing", "error");
+            dialog.close();
+            notify("styles.missing", "error", {}, pickerStatus);
             return;
           }
+        } else {
+          await useStore("readwrite", (store) => store.add({ version: schemaVersion, name, nameKey, options, logo }));
         }
-        await refresh(savedId);
-        editor.hidden = true;
-        notify(id === null ? "styles.saved" : "styles.renamed", "info", { name });
+        await refresh();
+        dialog.close();
+        notify(record ? "styles.renamed" : "styles.saved", "info", { name }, record ? pickerStatus : status);
       });
-      (editor.hidden ? actions.new : nameField).focus();
+      if (dialog.open) {
+        nameField.focus();
+      } else {
+        const trigger = record ? pickerToggle : create;
+        trigger.focus({ preventScroll: true });
+      }
+    }
+
+    async function apply(id) {
+      picker.open = false;
+      pickerToggle.focus({ preventScroll: true });
+      await run(async () => {
+        const record = await useStore("readonly", (store) => store.get(id));
+        if (record?.version !== schemaVersion || !record.options) {
+          await refresh();
+          notify("styles.missing", "error", {}, pickerStatus);
+          return;
+        }
+        formOptions.applyAdvancedOptions(record.options, record.logo);
+        onApply();
+        notify("styles.applied", "info", { name: record.name }, pickerStatus);
+      }, pickerStatus);
+    }
+
+    async function remove(record) {
+      if (!window.confirm(i18n.translate("styles.confirmDelete", { name: record.name }))) {
+        return;
+      }
+      await run(async () => {
+        await useStore("readwrite", (store) => store.delete(record.id));
+        await refresh();
+        dialog.close();
+        notify("styles.deleted", "info", { name: record.name }, pickerStatus);
+      });
     }
 
     function init() {
-      root.hidden = false;
-      select.addEventListener("change", updateControls);
-      actions.new.addEventListener("click", () => openEditor(null, actions.new));
-      actions.rename.addEventListener("click", () => {
-        const record = records.find(({ id }) => id === Number(select.value));
-        if (record) {
-          openEditor(record, actions.rename);
+      library.hidden = false;
+      creation.hidden = false;
+      document.addEventListener("click", (event) => {
+        if (picker.open && !picker.contains(event.target)) {
+          picker.open = false;
         }
       });
-      actions.cancel.addEventListener("click", () => {
-        editor.hidden = true;
-        notify(null);
-        updateControls();
-        editorTrigger.focus();
+      picker.addEventListener("focusout", (event) => {
+        if (event.relatedTarget && !picker.contains(event.relatedTarget)) {
+          picker.open = false;
+        }
       });
-      actions.save.addEventListener("click", save);
+      picker.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && picker.open) {
+          event.preventDefault();
+          picker.open = false;
+          pickerToggle.focus();
+        }
+      });
+      create.addEventListener("click", () => openEditor());
+      manage.addEventListener("click", openManager);
+      close.addEventListener("click", () => dialog.close());
+      cancel.addEventListener("click", () => editing ? openManager() : dialog.close());
+      dialog.addEventListener("cancel", (event) => {
+        if (busy) {
+          event.preventDefault();
+        }
+      });
+      saveButton.addEventListener("click", save);
       nameField.addEventListener("keydown", (event) => {
         if (event.key === "Enter" && !event.isComposing) {
           event.preventDefault();
           save();
         }
-      });
-      actions.apply.addEventListener("click", async () => {
-        await run(async () => {
-          const record = await useStore("readonly", (store) => store.get(Number(select.value)));
-          if (record?.version !== schemaVersion || !record.options) {
-            await refresh();
-            notify("styles.missing", "error");
-            return;
-          }
-          formOptions.applyAdvancedOptions(record.options, record.logo);
-          onApply();
-          notify("styles.applied", "info", { name: record.name });
-        });
-        (actions.apply.disabled ? actions.new : actions.apply).focus();
-      });
-      actions.delete.addEventListener("click", async () => {
-        const record = records.find(({ id }) => id === Number(select.value));
-        if (!record || !window.confirm(i18n.translate("styles.confirmDelete", { name: record.name }))) {
-          return;
-        }
-        await run(async () => {
-          await useStore("readwrite", (store) => store.delete(record.id));
-          await refresh("");
-          notify("styles.deleted", "info", { name: record.name });
-        });
-        (select.disabled ? actions.new : select).focus();
       });
       return run(async () => {
         await refresh();
@@ -230,7 +309,7 @@
       });
     }
 
-    return { init, updateLogoAvailability, updateText };
+    return { init, updateLogoAvailability, updateSaveAvailability, updateText };
   }
 
   app.createSavedStyles = createSavedStyles;

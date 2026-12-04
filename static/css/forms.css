@@ -14,14 +14,14 @@
   padding: 18px;
   border: 1px solid var(--line-strong);
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.48);
+  background: var(--section);
   display: grid;
   gap: 16px;
 }
 
 .content-section legend {
   padding: 0 8px;
-  color: var(--primary-dark);
+  color: var(--primary-ink);
   font-size: 0.95rem;
   font-weight: 800;
 }
@@ -40,12 +40,17 @@ input,
 select {
   width: 100%;
   padding: 14px 16px;
-  border: 1px solid var(--line-soft);
+  border: 1px solid var(--line);
   border-radius: 18px;
   font: inherit;
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--surface);
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+:is(textarea, input)::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 textarea {
@@ -56,8 +61,8 @@ textarea {
 textarea:focus,
 input:focus,
 select:focus {
-  border-color: rgba(15, 118, 110, 0.55);
-  box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.14);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px var(--accent-soft);
   transform: translateY(-1px);
 }
 
@@ -137,7 +142,7 @@ input[type="file"] {
 .advanced-options {
   border: 1px solid var(--line);
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.52);
+  background: var(--surface);
   overflow: hidden;
 }
 
@@ -164,7 +169,7 @@ input[type="file"] {
   place-items: center;
   border-radius: 999px;
   color: var(--primary);
-  background: rgba(15, 118, 110, 0.1);
+  background: var(--accent-soft);
   font-size: 1.1rem;
   line-height: 1;
 }
@@ -185,7 +190,7 @@ input[type="file"] {
   padding: 16px;
   border: 1px solid var(--line-strong);
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.48);
+  background: var(--section);
   display: grid;
   gap: 14px;
 }
@@ -196,7 +201,7 @@ input[type="file"] {
 
 .option-section legend {
   padding: 0 8px;
-  color: var(--primary-dark);
+  color: var(--primary-ink);
   font-size: 0.95rem;
   font-weight: 800;
 }
@@ -236,14 +241,15 @@ input[type="file"] {
   font: inherit;
   font-weight: 700;
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.78);
+  background: var(--surface);
   cursor: pointer;
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
 
-.secondary-button:hover {
+.secondary-button:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 12px 24px rgba(18, 32, 51, 0.1);
+  background: var(--accent-soft);
+  box-shadow: 0 12px 24px color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
 .secondary-button:disabled {
@@ -260,11 +266,11 @@ input[type="file"] {
   padding: 15px 22px;
   font: inherit;
   font-weight: 700;
-  color: #fff;
-  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+  color: var(--on-primary);
+  background: var(--primary);
   cursor: pointer;
   transition: transform 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
-  box-shadow: 0 16px 34px rgba(15, 118, 110, 0.24);
+  box-shadow: 0 16px 34px color-mix(in srgb, var(--primary) 23%, transparent);
 }
 
 .button:hover:not(:disabled) {
@@ -280,7 +286,7 @@ input[type="file"] {
   margin-top: 18px;
   padding: 16px 18px;
   border-radius: 18px;
-  background: rgba(18, 32, 51, 0.06);
+  background: var(--status-bg);
   color: var(--muted);
   line-height: 1.5;
 }
@@ -290,12 +296,12 @@ input[type="file"] {
 }
 
 .status[data-state="success"] {
-  background: rgba(31, 122, 61, 0.11);
+  background: var(--success-bg);
   color: var(--success);
 }
 
 .status[data-state="error"] {
-  background: rgba(185, 56, 47, 0.1);
+  background: var(--danger-bg);
   color: var(--danger);
 }
 
@@ -308,10 +314,10 @@ input[type="file"] {
 .readability-warnings {
   margin: 0;
   padding: 10px 14px 10px 32px;
-  border: 1px solid #bc812e;
+  border: 1px solid var(--warning-line);
   border-radius: 12px;
-  background: #fff3dc;
-  color: #704307;
+  background: var(--warning-bg);
+  color: var(--warning);
   font-size: 0.92rem;
   line-height: 1.5;
 }
@@ -322,15 +328,125 @@ input[type="file"] {
   gap: 8px;
 }
 
-.saved-style-editor {
+.saved-style-toolbar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.saved-style-toolbar summary {
+  padding: 10px 13px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--primary-ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.saved-style-menu {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(100%, 20rem);
+  max-height: min(18rem, 55dvh);
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.saved-style-list {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.saved-style-menu button {
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.saved-style-menu button:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+#saved-style-list:empty {
+  min-height: 1rem;
+}
+
+#saved-style-manage {
+  margin-top: 4px;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0 0 8px 8px;
+  color: var(--primary-ink);
+  font-weight: 700;
+}
+
+.saved-style-dialog {
+  width: min(30rem, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: clamp(18px, 4vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.saved-style-dialog::backdrop {
+  background: rgb(0 0 0 / 0.52);
+}
+
+.saved-style-dialog h2 {
+  margin: 0 0 16px;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.saved-style-dialog-content {
   display: grid;
   gap: 12px;
 }
 
-.saved-styles button:disabled {
+.saved-style-dialog .saved-style-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+  overflow-wrap: anywhere;
+}
+
+.saved-style-dialog .saved-style-actions button {
+  padding: 8px 12px;
+}
+
+.saved-style-menu button:disabled {
   opacity: 0.6;
   cursor: default;
-  transform: none;
+}
+
+.saved-style-status:not(:empty) {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
 }
 
 .saved-style-status[data-state="error"] {
