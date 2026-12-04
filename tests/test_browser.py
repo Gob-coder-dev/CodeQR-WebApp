@@ -1,8 +1,10 @@
+import io
 import os
 from threading import Thread
 from urllib.parse import urlsplit
 
 import pytest
+from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 from werkzeug.serving import make_server
 
@@ -120,3 +122,110 @@ def test_workspace_uses_desktop_columns_and_mobile_stack(browser, app_url, width
         expect(page.locator("#language-button")).to_be_focused()
         page.evaluate("window.scrollTo(0, 300)")
         assert page.locator(".language-switcher").bounding_box()["y"] < 0
+
+
+def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, app_url):
+    with browser.new_page(locale="en-US", viewport={"width": 390, "height": 844}) as page:
+        page.goto(app_url)
+        page.locator("#qr-type").select_option("wifi")
+        page.locator("#wifi-ssid").fill("Demo network")
+        page.locator("#wifi-password").fill("example-password")
+        page.locator("summary").click()
+        page.locator("#output-format").select_option("svg")
+        page.locator("#foreground-color-hex").fill("#003366")
+        page.locator("#error-correction").select_option("quartile")
+        logo = io.BytesIO()
+        Image.new("RGB", (40, 40), "red").save(logo, "PNG")
+        page.locator("#logo").set_input_files({"name": "mark.png", "mimeType": "image/png", "buffer": logo.getvalue()})
+        page.locator("#logo-size").fill("25")
+
+        def save_style(name, with_logo=False):
+            page.locator("#saved-style-new").click()
+            page.locator("#saved-style-name").fill(name)
+            if with_logo:
+                page.locator("#saved-style-logo").check()
+            page.locator("#saved-style-save").click()
+            expect(page.locator("#saved-style-status")).to_have_text(f"Style “{name}” saved.")
+
+        save_style("Plain blue")
+        save_style("Branded", with_logo=True)
+        page.reload()
+        page.locator("summary").click()
+        page.locator("#text").fill("https://example.org/new-content")
+        page.locator("#saved-style-select").select_option(label="Branded")
+        page.locator("#saved-style-apply").click()
+        expect(page.locator("#saved-style-status")).to_contain_text("applied")
+        expect(page.locator("#qr-type")).to_have_value("text")
+        expect(page.locator("#text")).to_have_value("https://example.org/new-content")
+        expect(page.locator("#wifi-password")).to_have_value("")
+        expect(page.locator("#output-format")).to_have_value("svg")
+        expect(page.locator("#foreground-color")).to_have_value("#003366")
+        expect(page.locator("#logo-size-output")).to_have_text("25%")
+        expect(page.locator("#saved-logo-name")).to_have_text("mark.png")
+        expect(page.locator("#error-correction")).to_have_value("high")
+
+        with page.expect_response("**/api/qr-code") as generated:
+            page.locator("#submit-button").click()
+        assert generated.value.ok
+
+        def preview_svg():
+            expect(page.locator("#preview")).to_be_visible()
+            return page.locator("#preview-image").evaluate("async (image) => (await fetch(image.src)).text()")
+
+        assert "<image " in preview_svg()
+
+        page.locator("#saved-style-select").select_option(label="Plain blue")
+        expect(page.locator("#preview")).to_be_visible()
+        page.locator("#saved-style-apply").click()
+        expect(page.locator("#preview")).to_be_hidden()
+        expect(page.locator("#saved-logo-name")).to_be_hidden()
+        expect(page.locator("#error-correction")).to_have_value("quartile")
+        assert page.evaluate("document.documentElement.scrollWidth") == 390
+        with page.expect_response("**/api/qr-code") as plain:
+            page.locator("#submit-button").click()
+        assert plain.value.ok
+        assert "<image " not in preview_svg()
+
+
+def test_saved_styles_rename_validate_and_delete(browser, app_url):
+    with browser.new_page(locale="en-US") as page:
+        page.goto(app_url)
+        page.locator("summary").click()
+        page.locator("#saved-style-new").click()
+        page.locator("#saved-style-save").click()
+        status = page.locator("#saved-style-status")
+        expect(status).to_have_text("Enter a name for the style.")
+        page.locator("#saved-style-name").fill("Example")
+        page.locator("#saved-style-name").press("Enter")
+        expect(status).to_contain_text("saved")
+
+        page.locator("#saved-style-new").click()
+        page.locator("#saved-style-name").fill("example")
+        page.locator("#saved-style-save").click()
+        expect(status).to_have_text("A style already has this name.")
+        page.locator("#saved-style-cancel").click()
+
+        page.locator("#saved-style-rename").click()
+        page.locator("#saved-style-name").fill("Renamed")
+        page.locator("#saved-style-save").click()
+        expect(status).to_contain_text("Renamed")
+        page.reload()
+        page.locator("summary").click()
+        page.locator("#saved-style-select").select_option(label="Renamed")
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#saved-style-delete").click()
+        expect(status).to_contain_text("deleted")
+        page.reload()
+        page.locator("summary").click()
+        expect(page.locator("#saved-style-picker")).to_be_hidden()
+
+
+def test_generation_still_works_when_style_storage_is_unavailable(browser, app_url):
+    with browser.new_page(locale="en-US") as page:
+        page.add_init_script("Object.defineProperty(window, 'indexedDB', { get() { throw new Error('Storage disabled'); } })")
+        page.goto(app_url)
+        page.locator("summary").click()
+        expect(page.locator("#saved-style-status")).to_contain_text("unavailable")
+        page.locator("#text").fill("Generate without browser storage")
+        page.locator("#submit-button").click()
+        expect(page.locator("#preview")).to_be_visible()

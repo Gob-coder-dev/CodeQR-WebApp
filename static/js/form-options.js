@@ -51,6 +51,23 @@
   };
 
   function createFormOptions({ elements, colorUtils, setStatus, translate }) {
+    const colorFields = {
+      foregroundColor: [elements.foregroundColorField, elements.foregroundHexField],
+      foregroundColor2: [elements.foregroundColor2Field, elements.foregroundHex2Field],
+      backgroundColor: [elements.backgroundColorField, elements.backgroundHexField],
+    };
+    const optionFields = {
+      outputFormat: elements.outputFormatField,
+      errorCorrection: elements.errorCorrectionField,
+      borderSize: elements.borderSizeField,
+      colorMode: elements.colorModeField,
+      moduleStyle: elements.moduleStyleField,
+      eyeStyle: elements.eyeStyleField,
+      quality: elements.qualityField,
+    };
+    let logoFile = null;
+    let correctionWithoutLogo = defaultOptions.errorCorrection;
+
     function normalizeText(value) {
       return (value || "").trim().replace(/\s+/g, " ").toLowerCase();
     }
@@ -89,11 +106,32 @@
     function updateConditionalOptions() {
       setOptionGroupVisibility(elements.secondaryColorGroup, colorUtils.usesGradientColor());
       setOptionGroupVisibility(elements.backgroundColorGroup, !elements.transparentBackgroundField.checked);
-      const hasLogo = elements.logoField.files.length > 0;
+      const hasLogo = Boolean(logoFile);
       setOptionGroupVisibility(elements.logoSizeGroup, hasLogo);
-      if (hasLogo) {
-        elements.errorCorrectionField.value = "high";
+      const correction = elements.errorCorrectionField;
+      if (!correction.disabled) {
+        correctionWithoutLogo = correction.value;
       }
+      correction.value = hasLogo ? "high" : correctionWithoutLogo;
+      correction.disabled = hasLogo;
+      elements.removeLogoButton.hidden = !hasLogo;
+      elements.savedLogoName.hidden = !hasLogo || elements.logoField.files.length > 0;
+      elements.savedLogoName.textContent = elements.savedLogoName.hidden ? "" : logoFile.name;
+    }
+
+    function getLogoFile() {
+      return logoFile;
+    }
+
+    function updateLogoFromInput() {
+      logoFile = elements.logoField.files[0] ?? null;
+      updateConditionalOptions();
+    }
+
+    function setLogoFile(file) {
+      elements.logoField.value = "";
+      logoFile = file instanceof File && file.size <= maxLogoBytes ? file : null;
+      updateConditionalOptions();
     }
 
     function validateQrContent() {
@@ -128,7 +166,7 @@
       if (elements.eyeStyleField.value === "circle") {
         messages.push("readability.eyes");
       }
-      if (elements.logoField.files.length && Number(elements.logoSizeField.value) > 22) {
+      if (logoFile && Number(elements.logoSizeField.value) > 22) {
         messages.push("readability.logo");
       }
 
@@ -148,8 +186,6 @@
     }
 
     function validateBeforeSubmit() {
-      const logoFile = elements.logoField.files[0];
-
       updateQrTypeFields();
       updateConditionalOptions();
 
@@ -157,13 +193,21 @@
         return false;
       }
 
+      return validateLogo() && validateColors();
+    }
+
+    function validateLogo() {
       if (logoFile && logoFile.size > maxLogoBytes) {
         setStatus("validation.logoSize", "error");
         elements.logoField.focus();
         return false;
       }
 
-      if (!colorUtils.syncPickerFromHex(elements.foregroundColorField, elements.foregroundHexField)) {
+      return true;
+    }
+
+    function validateColors() {
+      if (!colorUtils.syncPickerFromHex(...colorFields.foregroundColor)) {
         setStatus("validation.foregroundHex", "error");
         elements.foregroundHexField.focus();
         return false;
@@ -171,7 +215,7 @@
 
       if (
         colorUtils.usesGradientColor() &&
-        !colorUtils.syncPickerFromHex(elements.foregroundColor2Field, elements.foregroundHex2Field)
+        !colorUtils.syncPickerFromHex(...colorFields.foregroundColor2)
       ) {
         setStatus("validation.secondaryHex", "error");
         elements.foregroundHex2Field.focus();
@@ -180,7 +224,7 @@
 
       if (
         !elements.transparentBackgroundField.checked &&
-        !colorUtils.syncPickerFromHex(elements.backgroundColorField, elements.backgroundHexField)
+        !colorUtils.syncPickerFromHex(...colorFields.backgroundColor)
       ) {
         setStatus("validation.backgroundHex", "error");
         elements.backgroundHexField.focus();
@@ -190,39 +234,62 @@
       return true;
     }
 
-    function resetAdvancedOptions() {
-      elements.outputFormatField.value = defaultOptions.outputFormat;
-      elements.errorCorrectionField.value = defaultOptions.errorCorrection;
-      elements.borderSizeField.value = defaultOptions.borderSize;
-      elements.colorModeField.value = defaultOptions.colorMode;
-      elements.foregroundColorField.value = defaultOptions.foregroundColor;
-      elements.foregroundHexField.value = defaultOptions.foregroundColor.toUpperCase();
-      elements.foregroundColor2Field.value = defaultOptions.foregroundColor2;
-      elements.foregroundHex2Field.value = defaultOptions.foregroundColor2.toUpperCase();
-      elements.backgroundColorField.value = defaultOptions.backgroundColor;
-      elements.backgroundHexField.value = defaultOptions.backgroundColor.toUpperCase();
-      elements.transparentBackgroundField.checked = defaultOptions.transparentBackground;
-      elements.moduleStyleField.value = defaultOptions.moduleStyle;
-      elements.eyeStyleField.value = defaultOptions.eyeStyle;
-      elements.qualityField.value = defaultOptions.quality;
-      elements.logoSizeField.value = defaultOptions.logoSize;
-      elements.logoField.value = "";
+    function captureAdvancedOptions() {
+      if (!validateColors()) {
+        return null;
+      }
+
+      const options = Object.fromEntries(Object.entries(optionFields).map(([key, field]) => [key, field.value]));
+      for (const [key, [picker, hex]] of Object.entries(colorFields)) {
+        options[key] = colorUtils.normalizeHexColor(hex.value) ?? picker.value;
+      }
+      if (elements.errorCorrectionField.disabled) {
+        options.errorCorrection = correctionWithoutLogo;
+      }
+      options.logoSize = elements.logoSizeField.value;
+      options.transparentBackground = elements.transparentBackgroundField.checked;
+      return options;
+    }
+
+    function applyAdvancedOptions(options, file = null) {
+      for (const [key, field] of Object.entries(optionFields)) {
+        const valid = Array.from(field.options).some((option) => option.value === options[key]);
+        field.value = valid ? options[key] : defaultOptions[key];
+      }
+      for (const [key, [picker, hex]] of Object.entries(colorFields)) {
+        const value = typeof options[key] === "string" ? colorUtils.normalizeHexColor(options[key]) : null;
+        picker.value = (value ?? defaultOptions[key]).toLowerCase();
+        colorUtils.syncHexFromPicker(picker, hex);
+      }
+      elements.transparentBackgroundField.checked = options.transparentBackground === true;
+      elements.logoSizeField.value = /^(?:[12][0-9]|30)$/.test(options.logoSize) ? options.logoSize : defaultOptions.logoSize;
+      correctionWithoutLogo = elements.errorCorrectionField.value;
+      setLogoFile(file);
       updateLogoSizeOutput();
-      updateConditionalOptions();
       updateReadabilityWarnings();
+    }
+
+    function resetAdvancedOptions() {
+      applyAdvancedOptions(defaultOptions);
       setStatus("status.optionsReset", "info");
     }
 
     return {
       activeContentValue,
+      applyAdvancedOptions,
+      captureAdvancedOptions,
+      getLogoFile,
       normalizeFilename,
       normalizeText,
       resetAdvancedOptions,
+      setLogoFile,
       updateConditionalOptions,
       updateLogoSizeOutput,
+      updateLogoFromInput,
       updateQrTypeFields,
       updateReadabilityWarnings,
       validateBeforeSubmit,
+      validateLogo,
     };
   }
 

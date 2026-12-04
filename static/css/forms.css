@@ -315,3 +315,28 @@ input[type="file"] {
   font-size: 0.92rem;
   line-height: 1.5;
 }
+
+.saved-style-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.saved-style-editor {
+  display: grid;
+  gap: 12px;
+}
+
+.saved-styles button:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+}
+
+.saved-style-status[data-state="error"] {
+  color: var(--danger);
+}
+
+.saved-logo-name {
+  overflow-wrap: anywhere;
+}

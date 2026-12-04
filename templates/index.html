@@ -228,6 +228,37 @@
             </summary>
 
             <div class="advanced-content">
+              <fieldset id="saved-styles" class="option-section saved-styles" hidden>
+                <legend data-i18n="styles.title">Styles enregistr&eacute;s</legend>
+                <p class="hint" data-i18n="styles.local">Les styles sont conserv&eacute;s dans ce navigateur.</p>
+                <div id="saved-style-picker" class="saved-style-editor" hidden>
+                  <div class="field">
+                    <label for="saved-style-select" data-i18n="styles.choose">Style &agrave; appliquer</label>
+                    <select id="saved-style-select" disabled></select>
+                  </div>
+                  <div class="saved-style-actions">
+                    <button id="saved-style-apply" class="secondary-button" type="button" data-i18n="styles.apply" disabled>Appliquer</button>
+                    <button id="saved-style-rename" class="secondary-button" type="button" data-i18n="styles.rename" disabled>Renommer</button>
+                    <button id="saved-style-delete" class="secondary-button" type="button" data-i18n="styles.delete" disabled>Supprimer</button>
+                  </div>
+                </div>
+                <button id="saved-style-new" class="secondary-button" type="button" data-i18n="styles.new" disabled>Enregistrer le style actuel</button>
+                <div id="saved-style-editor" class="saved-style-editor" hidden>
+                  <div class="field">
+                    <label for="saved-style-name" data-i18n="styles.name">Nom du style</label>
+                    <input id="saved-style-name" type="text" maxlength="60" aria-describedby="saved-style-status">
+                  </div>
+                  <label id="saved-style-logo-option" class="checkbox-field" for="saved-style-logo" hidden>
+                    <input id="saved-style-logo" type="checkbox">
+                    <span data-i18n="styles.logo">Inclure le logo actuel</span>
+                  </label>
+                  <div class="saved-style-actions">
+                    <button id="saved-style-save" class="secondary-button" type="button" data-i18n="styles.save">Enregistrer</button>
+                    <button id="saved-style-cancel" class="secondary-button" type="button" data-i18n="styles.cancel">Annuler</button>
+                  </div>
+                </div>
+                <p id="saved-style-status" class="hint saved-style-status" role="status" aria-live="polite" aria-atomic="true"></p>
+              </fieldset>
               <fieldset class="option-section option-section--format">
                 <legend data-i18n="advanced.formatLegend">Format et qualit&eacute;</legend>
 
@@ -412,6 +443,8 @@
                     accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                   >
                   <p class="hint" data-i18n="logo.hint">PNG transparent conseill&eacute;. Les modules sous le logo sont nettoy&eacute;s.</p>
+                  <p id="saved-logo-name" class="hint saved-logo-name" hidden></p>
+                  <button id="remove-logo" class="secondary-button" type="button" data-i18n="logo.remove" hidden>Retirer le logo</button>
                 </div>
 
                 <div id="logo-size-field" class="field range-field" hidden>
@@ -483,6 +516,7 @@
     <script src="{{ url_for('static', filename='js/i18n.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/color-utils.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/form-options.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/saved-styles.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/delight.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/preview.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/qr-api.js') }}" defer></script>

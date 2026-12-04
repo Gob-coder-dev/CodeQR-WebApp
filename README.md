@@ -68,6 +68,7 @@ The app does not store submitted QR code content. It renders a web page, accepts
 |       |-- color-utils.js
 |       |-- delight.js
 |       |-- form-options.js
+|       |-- saved-styles.js
 |       |-- i18n.js
 |       |-- language.js
 |       |-- preview.js
@@ -238,6 +239,7 @@ Supported QR code types:
 Advanced options include:
 
 - PNG or SVG export
+- named styles saved locally in the browser, with an optional copy of the current logo
 - resolution quality
 - error correction level
 - QR code margin
@@ -259,6 +261,7 @@ Frontend behavior is split by responsibility:
 - `static/js/i18n.js`: browser-language detection, language menu, and text application.
 - `static/js/color-utils.js`: color normalization, picker/hex sync, and color easter-egg checks.
 - `static/js/form-options.js`: form validation, conditional fields, and advanced options.
+- `static/js/saved-styles.js`: saves, applies, renames, and deletes local style presets in IndexedDB.
 - `static/js/delight.js`: small contextual surprises. Search for `delightRules` to adjust those hidden UI messages.
 - `static/js/preview.js`: preview state, downloads, and clipboard copy.
 - `static/js/qr-api.js`: QR generation API call and response handling.

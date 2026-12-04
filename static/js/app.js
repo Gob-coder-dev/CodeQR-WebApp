@@ -34,10 +34,13 @@ const elements = {
   eyeStyleField: document.querySelector("#eye-style"),
   qualityField: document.querySelector("#quality"),
   logoField: document.querySelector("#logo"),
+  savedLogoName: document.querySelector("#saved-logo-name"),
+  removeLogoButton: document.querySelector("#remove-logo"),
   logoSizeGroup: document.querySelector("#logo-size-field"),
   logoSizeField: document.querySelector("#logo-size"),
   logoSizeOutput: document.querySelector("#logo-size-output"),
   resetOptionsButton: document.querySelector("#reset-options"),
+  savedStyles: document.querySelector("#saved-styles"),
   readabilityWarnings: document.querySelector("#readability-warnings"),
   preview: document.querySelector("#preview"),
   previewImage: document.querySelector("#preview-image"),
@@ -75,10 +78,21 @@ const delights = QRApp.createDelights({
   formOptions,
   i18n,
 });
+const savedStyles = QRApp.createSavedStyles({
+  root: elements.savedStyles,
+  formOptions,
+  i18n,
+  onApply() {
+    clearErrorStatus();
+    invalidatePreview();
+    delights.evaluate();
+  },
+});
 
 i18n.addApplyListener(() => {
   formOptions.updateLogoSizeOutput();
   formOptions.updateReadabilityWarnings();
+  savedStyles.updateText();
   delights.evaluate();
 });
 
@@ -109,7 +123,7 @@ async function handleSubmit(event) {
   i18n.setStatus("status.loading", "loading");
 
   try {
-    const blob = await qrApi.generateQrCode(controller.signal);
+    const blob = await qrApi.generateQrCode(controller.signal, formOptions.getLogoFile());
     if (pendingRequest === controller) {
       previewController.setCurrentPreview(blob);
       i18n.setStatus("status.previewReady", "success");
@@ -133,6 +147,9 @@ function clearErrorStatus() {
 }
 
 function handleFormActivity(event) {
+  if (elements.savedStyles.contains(event.target)) {
+    return;
+  }
   clearErrorStatus();
   invalidatePreview();
   formOptions.updateReadabilityWarnings();
@@ -185,12 +202,23 @@ elements.backgroundColorField.addEventListener("blur", delights.evaluate);
 elements.logoSizeField.addEventListener("input", formOptions.updateLogoSizeOutput);
 elements.colorModeField.addEventListener("change", formOptions.updateConditionalOptions);
 elements.transparentBackgroundField.addEventListener("change", formOptions.updateConditionalOptions);
-elements.logoField.addEventListener("change", formOptions.updateConditionalOptions);
+elements.logoField.addEventListener("change", () => {
+  formOptions.updateLogoFromInput();
+  savedStyles.updateLogoAvailability();
+});
+elements.removeLogoButton.addEventListener("click", () => {
+  formOptions.setLogoFile(null);
+  invalidatePreview();
+  formOptions.updateReadabilityWarnings();
+  savedStyles.updateLogoAvailability();
+  elements.logoField.focus();
+});
 elements.downloadButton.addEventListener("click", previewController.downloadCurrentPreview);
 elements.copyButton.addEventListener("click", previewController.copyCurrentPreview);
 elements.resetOptionsButton.addEventListener("click", () => {
   invalidatePreview();
   formOptions.resetAdvancedOptions();
+  savedStyles.updateLogoAvailability();
   delights.registerResetClick();
   delights.evaluate();
 });
@@ -200,4 +228,5 @@ formOptions.updateQrTypeFields();
 formOptions.updateLogoSizeOutput();
 formOptions.updateConditionalOptions();
 i18n.init();
+savedStyles.init();
 delights.evaluate();

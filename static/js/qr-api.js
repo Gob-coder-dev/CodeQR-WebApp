@@ -16,9 +16,11 @@
   };
 
   function createQrApi({ elements }) {
-    async function generateQrCode(signal) {
+    async function generateQrCode(signal, logoFile) {
       const formData = new FormData(elements.form);
-      if (!elements.logoField.files.length) {
+      if (logoFile) {
+        formData.set("logo", logoFile);
+      } else {
         formData.delete("logo");
       }
 
