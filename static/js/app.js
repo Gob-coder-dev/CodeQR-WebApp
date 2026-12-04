@@ -66,11 +66,13 @@ const previewController = QRApp.createPreview({
   setStatus: i18n.setStatus,
 });
 const qrApi = QRApp.createQrApi({ elements });
+const editorLayout = QRApp.createEditorLayout({ elements, translate: i18n.translate });
 const formOptions = QRApp.createFormOptions({
   elements,
   colorUtils,
   setStatus: i18n.setStatus,
   translate: i18n.translate,
+  focusField: editorLayout.focusField,
 });
 const delights = QRApp.createDelights({
   elements,
@@ -127,6 +129,7 @@ async function handleSubmit(event) {
     if (pendingRequest === controller) {
       previewController.setCurrentPreview(blob);
       i18n.setStatus("status.previewReady", "success");
+      editorLayout.revealPreview();
     }
   } catch (error) {
     if (pendingRequest === controller) {
@@ -147,7 +150,7 @@ function clearErrorStatus() {
 }
 
 function handleFormActivity(event) {
-  if (elements.savedStyles.contains(event.target)) {
+  if (elements.savedStyles.contains(event.target) || event.target === elements.filenameField) {
     return;
   }
   clearErrorStatus();
@@ -163,6 +166,8 @@ function handleFormActivity(event) {
 elements.form.addEventListener("submit", handleSubmit);
 elements.form.addEventListener("input", handleFormActivity);
 elements.form.addEventListener("change", handleFormActivity);
+editorLayout.exportOptions.addEventListener("input", handleFormActivity);
+editorLayout.exportOptions.addEventListener("change", handleFormActivity);
 elements.qrTypeField.addEventListener("change", () => {
   formOptions.updateQrTypeFields();
   delights.evaluate();

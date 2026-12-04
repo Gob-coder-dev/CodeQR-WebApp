@@ -69,6 +69,10 @@
 
       <section class="panel workspace">
         <form id="qr-form" class="form" action="{{ url_for('create_qr_code') }}" method="post" enctype="multipart/form-data" novalidate>
+          <div class="settings-tabs" role="tablist" aria-label="R&eacute;glages du QR code" data-i18n-aria-label="editor.settings" hidden>
+            <button id="content-tab" type="button" role="tab" aria-selected="true" aria-controls="content-panel" data-i18n="content.legend">Contenu</button>
+            <button id="appearance-tab" type="button" role="tab" aria-selected="false" aria-controls="appearance-panel" tabindex="-1" data-i18n="editor.appearance">Apparence</button>
+          </div>
           <fieldset class="content-section">
             <legend data-i18n="content.legend">Contenu</legend>
 
@@ -263,17 +267,17 @@
                 <legend data-i18n="advanced.formatLegend">Format et qualit&eacute;</legend>
 
                 <div class="option-grid">
-                  <div class="field">
+                  <div class="field export-field">
                     <label for="output-format" data-i18n="advanced.outputFormat">Format du fichier</label>
-                    <select id="output-format" name="output_format">
+                    <select id="output-format" name="output_format" form="qr-form">
                       <option value="png" selected>PNG</option>
                       <option value="svg">SVG</option>
                     </select>
                   </div>
 
-                  <div class="field">
+                  <div class="field export-field">
                     <label for="quality" data-i18n="advanced.quality">Qualit&eacute; de r&eacute;solution</label>
-                    <select id="quality" name="quality">
+                    <select id="quality" name="quality" form="qr-form">
                       <option value="low" data-i18n="quality.low">Bas</option>
                       <option value="medium" selected data-i18n="quality.medium">Standard</option>
                       <option value="high" data-i18n="quality.high">Haute</option>
@@ -463,6 +467,10 @@
                 </div>
               </fieldset>
 
+              <details class="technical-options editor-disclosure" hidden>
+                <summary data-i18n="editor.technical">Marge et correction d'erreur</summary>
+              </details>
+
               <div class="reset-row">
                 <button id="reset-options" class="secondary-button" type="button">
                   <span data-i18n="buttons.reset">R&eacute;initialiser les options</span>
@@ -474,40 +482,47 @@
 
           <ul id="readability-warnings" class="readability-warnings" aria-live="polite" hidden></ul>
 
-          <button id="submit-button" class="button" type="submit">
+          <button id="submit-button" class="button" type="submit" form="qr-form">
             <span data-i18n="buttons.generate">G&eacute;n&eacute;rer un aper&ccedil;u</span>
           </button>
         </form>
 
         <div class="result">
           <h2 class="preview-title" data-i18n="preview.title">Aper&ccedil;u</h2>
-          <div id="preview" class="preview" hidden>
-            <div class="preview-frame">
-              <img
-                id="preview-image"
-                alt="Aper&ccedil;u du QR code g&eacute;n&eacute;r&eacute;"
-                data-i18n-alt="preview.alt"
-              >
+          <div class="result-body">
+            <div id="preview" class="preview" hidden>
+              <div class="preview-frame">
+                <img
+                  id="preview-image"
+                  alt="Aper&ccedil;u du QR code g&eacute;n&eacute;r&eacute;"
+                  data-i18n-alt="preview.alt"
+                >
+              </div>
+              <div class="field filename-field">
+                <label for="filename" data-i18n="file.label">Nom du fichier</label>
+                <input id="filename" type="text" maxlength="80" placeholder="qr-code" data-i18n-placeholder="file.placeholder">
+                <div id="filename-delight" class="delight-message delight-message--inline" aria-live="polite" hidden></div>
+              </div>
+              <div class="preview-actions">
+                <button id="download-button" class="preview-button preview-button--download" type="button" disabled>
+                  <span data-i18n="buttons.download">T&eacute;l&eacute;charger</span>
+                </button>
+                <button id="copy-button" class="preview-button preview-button--copy" type="button" disabled>
+                  <span data-i18n="buttons.copy">Copier l'image</span>
+                </button>
+              </div>
             </div>
-            <div class="field">
-              <label for="filename" data-i18n="file.label">Nom du fichier</label>
-              <input id="filename" type="text" maxlength="80" placeholder="qr-code" data-i18n-placeholder="file.placeholder">
-              <div id="filename-delight" class="delight-message delight-message--inline" aria-live="polite" hidden></div>
-            </div>
-            <div class="preview-actions">
-              <button id="download-button" class="preview-button preview-button--download" type="button" disabled>
-                <span data-i18n="buttons.download">T&eacute;l&eacute;charger</span>
-              </button>
-              <button id="copy-button" class="preview-button preview-button--copy" type="button" disabled>
-                <span data-i18n="buttons.copy">Copier l'image</span>
-              </button>
-            </div>
+            <div class="preview-frame preview-empty" aria-hidden="true"></div>
+            <details class="export-options editor-disclosure" hidden>
+              <summary data-i18n="editor.export">Options d'export</summary>
+              <div class="export-fields"></div>
+            </details>
           </div>
-          <div class="preview-frame preview-empty" aria-hidden="true"></div>
 
           <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true" data-i18n="status.initial">
             G&eacute;n&eacute;rez un aper&ccedil;u, puis t&eacute;l&eacute;chargez ou copiez le QR code.
           </div>
+          <div class="result-controls" hidden></div>
         </div>
       </section>
     </main>
@@ -520,6 +535,7 @@
     <script src="{{ url_for('static', filename='js/delight.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/preview.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/qr-api.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/editor-layout.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
   </body>
 </html>

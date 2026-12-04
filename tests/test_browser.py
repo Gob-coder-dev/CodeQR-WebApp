@@ -45,7 +45,7 @@ def test_downloaded_preview_matches_current_inputs(browser, app_url):
         expect(page.locator("#download-button")).to_be_disabled()
         expect(page.locator("#status")).to_contain_text("Generate a new preview")
 
-        page.locator("summary").click()
+        page.locator(".advanced-options > summary").click()
         page.locator("#output-format").select_option("svg")
         page.locator("#border-size").select_option("small")
         expect(page.locator("#readability-warnings")).to_contain_text("four modules")
@@ -104,7 +104,10 @@ def test_native_form_posts_without_adding_input_to_url(browser, app_url):
 def test_workspace_uses_desktop_columns_and_mobile_stack(browser, app_url, width):
     with browser.new_page(locale="fr-FR", viewport={"width": width, "height": 800}) as page:
         page.goto(app_url)
-        page.locator("summary").click()
+        if width > 900:
+            page.locator("#appearance-tab").click()
+        else:
+            page.locator(".advanced-options > summary").click()
         form, result = [page.locator(selector).bounding_box() for selector in ("#qr-form", ".result")]
         if width > 900:
             assert result["x"] >= form["x"] + form["width"]
@@ -124,13 +127,79 @@ def test_workspace_uses_desktop_columns_and_mobile_stack(browser, app_url, width
         assert page.locator(".language-switcher").bounding_box()["y"] < 0
 
 
+@pytest.mark.parametrize("viewport", [{"width": 901, "height": 600}, {"width": 1366, "height": 768}])
+def test_desktop_can_update_and_download_without_scrolling_back(browser, app_url, viewport):
+    with browser.new_page(locale="fr-FR", viewport=viewport) as page:
+        page.goto(app_url)
+        page.locator("#text").fill("https://example.com")
+        page.locator("#appearance-tab").click()
+        page.locator(".technical-options > summary").click()
+        page.locator("#border-size").select_option("small")
+        page.locator("#reset-options").scroll_into_view_if_needed()
+        scroll_before = page.evaluate("window.scrollY")
+        assert scroll_before > 0
+
+        submit = page.locator("#submit-button")
+        download = page.locator("#download-button")
+        expect(submit).to_be_in_viewport(ratio=1)
+        expect(download).to_be_disabled()
+        submit.click()
+        expect(page.locator("#preview-image")).to_be_in_viewport(ratio=1)
+        expect(download).to_be_in_viewport(ratio=1)
+        with page.expect_download() as downloaded:
+            download.click()
+        assert downloaded.value.suggested_filename == "qr-code.png"
+        assert page.evaluate("window.scrollY") == scroll_before
+
+        page.locator(".export-options > summary").click()
+        page.locator("#filename").fill("Mon QR")
+        expect(download).to_be_enabled()
+        page.locator("#output-format").select_option("svg")
+        expect(download).to_be_disabled()
+        expect(page.locator("#status")).to_contain_text("Aperçu à actualiser")
+        submit.click()
+        expect(page.locator("#preview-image")).to_be_in_viewport(ratio=1)
+        with page.expect_download() as downloaded:
+            download.click()
+        assert downloaded.value.suggested_filename == "Mon-QR.svg"
+
+
+def test_editor_tabs_reveal_invalid_fields_and_keep_values_when_resized(browser, app_url):
+    with browser.new_page(viewport={"width": 1366, "height": 768}) as page:
+        page.goto(app_url)
+        content = page.locator("#content-tab")
+        appearance = page.locator("#appearance-tab")
+        content.press("ArrowRight")
+        expect(appearance).to_be_focused()
+        expect(appearance).to_have_attribute("aria-selected", "true")
+        expect(page.locator("#text")).to_be_hidden()
+
+        submit = page.locator("#submit-button")
+        submit.click()
+        expect(content).to_have_attribute("aria-selected", "true")
+        expect(page.locator("#text")).to_be_focused()
+        page.locator("#text").fill("Resize test")
+        appearance.click()
+        page.locator("#foreground-color-hex").fill("#003366")
+
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(appearance).to_be_hidden()
+        expect(page.locator("#text")).to_have_value("Resize test")
+        expect(page.locator("#foreground-color-hex")).to_have_value("#003366")
+        expect(page.locator("#qr-form #submit-button")).to_be_visible()
+        page.set_viewport_size({"width": 1366, "height": 768})
+        expect(appearance).to_have_attribute("aria-selected", "true")
+        expect(page.locator("#foreground-color-hex")).to_have_value("#003366")
+        expect(page.locator(".result #submit-button")).to_be_visible()
+
+
 def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, app_url):
     with browser.new_page(locale="en-US", viewport={"width": 390, "height": 844}) as page:
         page.goto(app_url)
         page.locator("#qr-type").select_option("wifi")
         page.locator("#wifi-ssid").fill("Demo network")
         page.locator("#wifi-password").fill("example-password")
-        page.locator("summary").click()
+        page.locator(".advanced-options > summary").click()
         page.locator("#output-format").select_option("svg")
         page.locator("#foreground-color-hex").fill("#003366")
         page.locator("#error-correction").select_option("quartile")
@@ -150,7 +219,7 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
         save_style("Plain blue")
         save_style("Branded", with_logo=True)
         page.reload()
-        page.locator("summary").click()
+        page.locator(".advanced-options > summary").click()
         page.locator("#text").fill("https://example.org/new-content")
         page.locator("#saved-style-select").select_option(label="Branded")
         page.locator("#saved-style-apply").click()
@@ -190,7 +259,7 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
 def test_saved_styles_rename_validate_and_delete(browser, app_url):
     with browser.new_page(locale="en-US") as page:
         page.goto(app_url)
-        page.locator("summary").click()
+        page.locator("#appearance-tab").click()
         page.locator("#saved-style-new").click()
         page.locator("#saved-style-save").click()
         status = page.locator("#saved-style-status")
@@ -210,13 +279,13 @@ def test_saved_styles_rename_validate_and_delete(browser, app_url):
         page.locator("#saved-style-save").click()
         expect(status).to_contain_text("Renamed")
         page.reload()
-        page.locator("summary").click()
+        page.locator("#appearance-tab").click()
         page.locator("#saved-style-select").select_option(label="Renamed")
         page.once("dialog", lambda dialog: dialog.accept())
         page.locator("#saved-style-delete").click()
         expect(status).to_contain_text("deleted")
         page.reload()
-        page.locator("summary").click()
+        page.locator("#appearance-tab").click()
         expect(page.locator("#saved-style-picker")).to_be_hidden()
 
 
@@ -224,8 +293,9 @@ def test_generation_still_works_when_style_storage_is_unavailable(browser, app_u
     with browser.new_page(locale="en-US") as page:
         page.add_init_script("Object.defineProperty(window, 'indexedDB', { get() { throw new Error('Storage disabled'); } })")
         page.goto(app_url)
-        page.locator("summary").click()
+        page.locator("#appearance-tab").click()
         expect(page.locator("#saved-style-status")).to_contain_text("unavailable")
+        page.locator("#content-tab").click()
         page.locator("#text").fill("Generate without browser storage")
         page.locator("#submit-button").click()
         expect(page.locator("#preview")).to_be_visible()

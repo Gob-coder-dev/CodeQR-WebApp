@@ -50,7 +50,7 @@
     },
   };
 
-  function createFormOptions({ elements, colorUtils, setStatus, translate }) {
+  function createFormOptions({ elements, colorUtils, setStatus, translate, focusField }) {
     const colorFields = {
       foregroundColor: [elements.foregroundColorField, elements.foregroundHexField],
       foregroundColor2: [elements.foregroundColor2Field, elements.foregroundHex2Field],
@@ -145,7 +145,7 @@
       const primaryValue = qrType === "wifi" ? field.value : field.value.trim();
       if (!primaryValue || (secondaryField && !secondaryField.value.trim())) {
         setStatus(requirement.message, "error");
-        (primaryValue ? secondaryField : field).focus();
+        focusField(primaryValue ? secondaryField : field);
         return false;
       }
 
@@ -199,7 +199,7 @@
     function validateLogo() {
       if (logoFile && logoFile.size > maxLogoBytes) {
         setStatus("validation.logoSize", "error");
-        elements.logoField.focus();
+        focusField(elements.logoField);
         return false;
       }
 
@@ -209,7 +209,7 @@
     function validateColors() {
       if (!colorUtils.syncPickerFromHex(...colorFields.foregroundColor)) {
         setStatus("validation.foregroundHex", "error");
-        elements.foregroundHexField.focus();
+        focusField(elements.foregroundHexField);
         return false;
       }
 
@@ -218,7 +218,7 @@
         !colorUtils.syncPickerFromHex(...colorFields.foregroundColor2)
       ) {
         setStatus("validation.secondaryHex", "error");
-        elements.foregroundHex2Field.focus();
+        focusField(elements.foregroundHex2Field);
         return false;
       }
 
@@ -227,7 +227,7 @@
         !colorUtils.syncPickerFromHex(...colorFields.backgroundColor)
       ) {
         setStatus("validation.backgroundHex", "error");
-        elements.backgroundHexField.focus();
+        focusField(elements.backgroundHexField);
         return false;
       }
 

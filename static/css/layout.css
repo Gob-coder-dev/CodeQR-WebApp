@@ -152,3 +152,73 @@ h1 {
     display: grid;
   }
 }
+
+.desktop-editor {
+  --editor-inset: 16px;
+}
+
+.desktop-editor .form {
+  scroll-margin-top: var(--editor-inset);
+}
+
+.desktop-editor .form :is(button, input, select, summary, textarea) {
+  scroll-margin-top: calc(var(--editor-inset) + 60px);
+}
+
+.settings-tabs {
+  position: sticky;
+  top: var(--editor-inset);
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  background: #fffcf6;
+}
+
+.settings-tabs button {
+  flex: 1;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.settings-tabs button[aria-selected="true"] {
+  color: var(--primary-dark);
+  background: rgba(15, 118, 110, 0.13);
+}
+
+.desktop-editor .advanced-options {
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.desktop-editor .advanced-options > summary {
+  display: none;
+}
+
+.desktop-editor .advanced-content {
+  padding: 0;
+}
+
+.editor-disclosure {
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+}
+
+.editor-disclosure > summary {
+  padding: 9px 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.technical-options .option-section {
+  margin: 0 10px 10px;
+}
