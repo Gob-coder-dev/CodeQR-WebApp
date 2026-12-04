@@ -7,7 +7,7 @@
   };
   const qrTranslations = {
     fr: {
-      "meta.title": "QR Code personnalis\u00e9",
+      "meta.title": "G\u00e9n\u00e9rateur de QR code personnalis\u00e9 | PixelLabo",
       "meta.description": "Cr\u00e9ez des QR codes PNG ou SVG pour liens, Wi-Fi, email, t\u00e9l\u00e9phone, SMS, contact et localisation, avec couleurs, formes, logo, correction d'erreur et marge personnalisables.",
       "language.button": "Changer de langue",
       "hero.eyebrow": "Convertisseur QR",
@@ -179,7 +179,7 @@
       "delight.helldivers": "FOR SUPER EAAAAAAARTH !!!!!!!",
     },
     en: {
-      "meta.title": "QR Code Converter",
+      "meta.title": "Custom QR Code Generator | PixelLabo",
       "meta.description": "Create PNG or SVG QR codes for links, Wi-Fi, email, phone, SMS, contacts, and locations with customizable colors, shapes, logo, error correction, and margin.",
       "language.button": "Change language",
       "hero.eyebrow": "QR Converter",
@@ -351,7 +351,7 @@
       "delight.helldivers": "FOR SUPER EAAAAAAARTH !!!!!!!",
     },
     es: {
-      "meta.title": "Convertidor QR",
+      "meta.title": "Generador de c\u00f3digos QR personalizados | PixelLabo",
       "meta.description": "Crea c\u00f3digos QR PNG o SVG para enlaces, Wi-Fi, email, tel\u00e9fono, SMS, contactos y ubicaciones, con colores, formas, logo, correcci\u00f3n de errores y margen personalizables.",
       "language.button": "Cambiar idioma",
       "hero.eyebrow": "Convertidor QR",
