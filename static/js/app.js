@@ -8,7 +8,6 @@ const elements = {
   languageMenu: document.querySelector("#language-menu"),
   languageMenuButtons: document.querySelectorAll("[data-language]"),
   qrTypeField: document.querySelector("#qr-type"),
-  uiLanguageField: document.querySelector("#ui-language"),
   qrTypeFieldGroups: document.querySelectorAll("[data-qr-type-fields]"),
   textField: document.querySelector("#text"),
   wifiSsidField: document.querySelector("#wifi-ssid"),
@@ -39,6 +38,7 @@ const elements = {
   logoSizeField: document.querySelector("#logo-size"),
   logoSizeOutput: document.querySelector("#logo-size-output"),
   resetOptionsButton: document.querySelector("#reset-options"),
+  readabilityWarnings: document.querySelector("#readability-warnings"),
   preview: document.querySelector("#preview"),
   previewImage: document.querySelector("#preview-image"),
   downloadButton: document.querySelector("#download-button"),
@@ -67,7 +67,7 @@ const formOptions = QRApp.createFormOptions({
   elements,
   colorUtils,
   setStatus: i18n.setStatus,
-  clearCurrentPreview: previewController.clearCurrentPreview,
+  translate: i18n.translate,
 });
 const delights = QRApp.createDelights({
   elements,
@@ -78,36 +78,51 @@ const delights = QRApp.createDelights({
 
 i18n.addApplyListener(() => {
   formOptions.updateLogoSizeOutput();
+  formOptions.updateReadabilityWarnings();
   delights.evaluate();
 });
+
+let pendingRequest = null;
+
+function invalidatePreview() {
+  if (!pendingRequest && elements.preview.hidden) {
+    return;
+  }
+
+  pendingRequest?.abort();
+  pendingRequest = null;
+  elements.submitButton.disabled = false;
+  previewController.clearCurrentPreview();
+  i18n.setStatus("status.outdated", "info");
+}
 
 async function handleSubmit(event) {
   event.preventDefault();
 
-  const text = elements.textField.value.trim();
-  const filename = elements.filenameField.value.trim();
-  const logoFile = elements.logoField.files[0];
-
-  if (!formOptions.validateBeforeSubmit()) {
+  if (pendingRequest || !formOptions.validateBeforeSubmit()) {
     return;
   }
 
+  const controller = new AbortController();
+  pendingRequest = controller;
   elements.submitButton.disabled = true;
   i18n.setStatus("status.loading", "loading");
 
   try {
-    const { blob, downloadName } = await qrApi.generateQrCode({
-      text,
-      filename,
-      logoFile,
-    });
-
-    previewController.setCurrentPreview(blob, downloadName);
-    i18n.setStatus("status.previewReady", "success", { filename: downloadName });
+    const { blob, downloadName } = await qrApi.generateQrCode(controller.signal);
+    if (pendingRequest === controller) {
+      previewController.setCurrentPreview(blob, downloadName);
+      i18n.setStatus("status.previewReady", "success", { filename: downloadName });
+    }
   } catch (error) {
-    i18n.setStatus(error.message || "errors.unexpected", "error");
+    if (pendingRequest === controller) {
+      i18n.setStatus(error.message || "errors.unexpected", "error");
+    }
   } finally {
-    elements.submitButton.disabled = false;
+    if (pendingRequest === controller) {
+      pendingRequest = null;
+      elements.submitButton.disabled = false;
+    }
   }
 }
 
@@ -119,6 +134,8 @@ function clearErrorStatus() {
 
 function handleFormActivity(event) {
   clearErrorStatus();
+  invalidatePreview();
+  formOptions.updateReadabilityWarnings();
   if (colorUtils.isColorControl(event.target)) {
     return;
   }
@@ -131,7 +148,6 @@ elements.form.addEventListener("input", handleFormActivity);
 elements.form.addEventListener("change", handleFormActivity);
 elements.qrTypeField.addEventListener("change", () => {
   formOptions.updateQrTypeFields();
-  previewController.clearCurrentPreview();
   delights.evaluate();
 });
 elements.wifiSecurityField.addEventListener("change", formOptions.updateQrTypeFields);
@@ -173,6 +189,7 @@ elements.logoField.addEventListener("change", formOptions.updateConditionalOptio
 elements.downloadButton.addEventListener("click", previewController.downloadCurrentPreview);
 elements.copyButton.addEventListener("click", previewController.copyCurrentPreview);
 elements.resetOptionsButton.addEventListener("click", () => {
+  invalidatePreview();
   formOptions.resetAdvancedOptions();
   delights.registerResetClick();
   delights.evaluate();

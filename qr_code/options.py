@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from math import isfinite
 from typing import Final
 
 from qrcode.constants import (
@@ -27,6 +28,9 @@ MIN_LOGO_SIZE_RATIO: Final[float] = 0.1
 MAX_LOGO_SIZE_RATIO: Final[float] = 0.3
 MAX_FILE_STEM_LENGTH: Final[int] = 80
 MAX_LOGO_BYTES: Final[int] = 2 * 1024 * 1024
+MAX_LOGO_DIMENSION: Final[int] = 4096
+MAX_LOGO_PIXELS: Final[int] = 8_000_000
+MAX_PNG_DIMENSION: Final[int] = 4096
 
 INVALID_FILE_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1F]')
 WHITESPACE = re.compile(r"\s+")
@@ -220,7 +224,7 @@ def resolve_logo_size_ratio(raw_ratio: str | float | int | None) -> float:
     if ratio > 1:
         ratio = ratio / 100
 
-    if ratio < MIN_LOGO_SIZE_RATIO or ratio > MAX_LOGO_SIZE_RATIO:
+    if not isfinite(ratio) or not MIN_LOGO_SIZE_RATIO <= ratio <= MAX_LOGO_SIZE_RATIO:
         raise QRCodeRequestError("Logo size must stay between 10% and 30%.")
 
     return ratio

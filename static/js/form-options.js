@@ -50,7 +50,7 @@
     },
   };
 
-  function createFormOptions({ elements, colorUtils, setStatus, clearCurrentPreview }) {
+  function createFormOptions({ elements, colorUtils, setStatus, translate }) {
     function normalizeText(value) {
       return (value || "").trim().replace(/\s+/g, " ").toLowerCase();
     }
@@ -97,19 +97,54 @@
     }
 
     function validateQrContent() {
-      const requirement = contentRequirements[elements.qrTypeField.value] || contentRequirements.text;
+      const qrType = elements.qrTypeField.value;
+      const requirement = contentRequirements[qrType] || contentRequirements.text;
       const field = document.querySelector(requirement.selector);
       const secondaryField = requirement.secondarySelector
         ? document.querySelector(requirement.secondarySelector)
         : null;
 
-      if (!field.value.trim() || (secondaryField && !secondaryField.value.trim())) {
+      const primaryValue = qrType === "wifi" ? field.value : field.value.trim();
+      if (!primaryValue || (secondaryField && !secondaryField.value.trim())) {
         setStatus(requirement.message, "error");
-        field.focus();
+        (primaryValue ? secondaryField : field).focus();
         return false;
       }
 
       return true;
+    }
+
+    function updateReadabilityWarnings() {
+      const messages = [];
+      if (colorUtils.hasLowContrast()) {
+        messages.push("readability.contrast");
+      }
+      if (elements.transparentBackgroundField.checked) {
+        messages.push("readability.transparent");
+      }
+      if (elements.borderSizeField.value === "small") {
+        messages.push("readability.margin");
+      }
+      if (elements.eyeStyleField.value === "circle") {
+        messages.push("readability.eyes");
+      }
+      if (elements.logoField.files.length && Number(elements.logoSizeField.value) > 22) {
+        messages.push("readability.logo");
+      }
+
+      const warnings = elements.readabilityWarnings;
+      const labels = messages.map((message) => translate(message));
+      const previousLabels = Array.from(warnings.children, (item) => item.textContent);
+      if (labels.length === previousLabels.length && labels.every((label, index) => label === previousLabels[index])) {
+        return;
+      }
+
+      warnings.hidden = labels.length === 0;
+      warnings.replaceChildren(...labels.map((label) => {
+        const item = document.createElement("li");
+        item.textContent = label;
+        return item;
+      }));
     }
 
     function validateBeforeSubmit() {
@@ -174,7 +209,7 @@
       elements.logoField.value = "";
       updateLogoSizeOutput();
       updateConditionalOptions();
-      clearCurrentPreview();
+      updateReadabilityWarnings();
       setStatus("status.optionsReset", "info");
     }
 
@@ -186,6 +221,7 @@
       updateConditionalOptions,
       updateLogoSizeOutput,
       updateQrTypeFields,
+      updateReadabilityWarnings,
       validateBeforeSubmit,
     };
   }

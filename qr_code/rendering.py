@@ -5,7 +5,7 @@ from base64 import b64encode
 from typing import BinaryIO
 
 import qrcode
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageChops, ImageDraw, ImageOps
 from qrcode.image.styles.colormasks import (
     HorizontalGradiantColorMask,
     RadialGradiantColorMask,
@@ -26,6 +26,8 @@ from qr_code.options import (
     DEFAULT_LOGO_SIZE_RATIO,
     DEFAULT_MODULE_STYLE,
     MAX_LOGO_BYTES,
+    MAX_LOGO_DIMENSION,
+    MAX_LOGO_PIXELS,
     QRCodeRequestError,
     color_to_hex,
     resolve_color_mode,
@@ -52,6 +54,8 @@ EYE_DRAWERS = {
 SVG_GAPPED_RATIO = 0.82
 SVG_BAR_RATIO = 0.82
 SVG_ROUNDED_RADIUS_RATIO = 0.42
+LOGO_FORMATS = ("PNG", "JPEG", "WEBP")
+LOGO_DIMENSIONS_ERROR = "Logo dimensions must fit within 4096 pixels per side and 8 megapixels."
 
 
 def build_color_mask(
@@ -104,11 +108,56 @@ def build_module_drawer(module_style: str):
 
 
 def build_eye_drawer(eye_style: str, module_style: str):
+    style = effective_eye_style(eye_style, module_style)
+    return EYE_DRAWERS[style]()
+
+
+def effective_eye_style(eye_style: str, module_style: str) -> str:
     style = resolve_eye_style(eye_style, EYE_DRAWERS)
     if style == "match":
-        return build_module_drawer(module_style)
+        return module_style if module_style in {"square", "rounded"} else "square"
+    return style
 
-    return EYE_DRAWERS[style]()
+
+def colorize_qr(
+    image: Image.Image,
+    mode: str,
+    foreground: tuple[int, int, int],
+    foreground_2: tuple[int, int, int],
+    background: tuple[int, int, int],
+    transparent: bool,
+) -> Image.Image:
+    if mode == "solid" and not transparent and foreground == (0, 0, 0) and background == (255, 255, 255):
+        return image
+
+    whites = image.convert("L")
+    if mode == "solid":
+        result = Image.new("RGB", image.size, foreground)
+    else:
+        ramp = gradient_ramp(mode, image.width)
+        result = ImageOps.colorize(ramp, foreground, foreground_2)
+
+    if transparent:
+        result.putalpha(ImageOps.invert(whites))
+    else:
+        result.paste(background, mask=whites)
+    return result
+
+
+def gradient_ramp(mode: str, size: int) -> Image.Image:
+    if mode == "radial":
+        return Image.radial_gradient("L").resize((size, size), Image.Resampling.BILINEAR)
+
+    if mode == "square":
+        distance = Image.new("L", (size, 1))
+        distance.putdata([round(255 * abs(2 * (x + 0.5) / size - 1)) for x in range(size)])
+        horizontal = distance.resize((size, size), Image.Resampling.NEAREST)
+        return ImageChops.lighter(horizontal, horizontal.transpose(Image.Transpose.TRANSPOSE))
+
+    linear = Image.linear_gradient("L")
+    if mode == "horizontal":
+        linear = linear.transpose(Image.Transpose.TRANSPOSE)
+    return linear.resize((size, size), Image.Resampling.BILINEAR)
 
 
 def load_logo_image(logo_file: BinaryIO | None) -> Image.Image | None:
@@ -123,12 +172,16 @@ def load_logo_image(logo_file: BinaryIO | None) -> Image.Image | None:
         raise QRCodeRequestError("Logo image must be 2 MB or smaller.")
 
     try:
-        logo = Image.open(io.BytesIO(logo_bytes))
-        logo.load()
-    except (OSError, UnidentifiedImageError) as error:
+        with Image.open(io.BytesIO(logo_bytes), formats=LOGO_FORMATS) as logo:
+            if max(logo.size) > MAX_LOGO_DIMENSION or logo.width * logo.height > MAX_LOGO_PIXELS:
+                raise QRCodeRequestError(LOGO_DIMENSIONS_ERROR)
+            pixels = logo.convert("RGBA")
+            pixels.info.clear()
+            return pixels
+    except Image.DecompressionBombError as error:
+        raise QRCodeRequestError(LOGO_DIMENSIONS_ERROR) from error
+    except OSError as error:
         raise QRCodeRequestError("Logo must be a valid PNG, JPEG, or WebP image.") from error
-
-    return logo.convert("RGBA")
 
 
 def paste_logo(
@@ -163,7 +216,6 @@ def prepare_logo(
 
 
 def crop_transparent_padding(logo: Image.Image) -> Image.Image | None:
-    logo = logo.copy()
     alpha_bbox = logo.getchannel("A").getbbox()
     if alpha_bbox is None:
         return None
@@ -220,6 +272,38 @@ def is_eye_module(row: int, col: int, module_count: int) -> bool:
     )
 
 
+def finder_origins(matrix: qrcode.QRCode) -> tuple[tuple[int, int], ...]:
+    near = matrix.border * matrix.box_size
+    far = (matrix.border + matrix.modules_count - 7) * matrix.box_size
+    return (near, near), (far, near), (near, far)
+
+
+def draw_circular_eyes(image: Image.Image, matrix: qrcode.QRCode) -> None:
+    scale = 4
+    module = matrix.box_size * scale
+    size = 7 * module
+    finder = Image.new("L", (size, size), 255)
+    draw = ImageDraw.Draw(finder)
+    for inset, fill in ((0, 0), (module, 255), (2 * module, 0)):
+        edge = size - 1 - inset
+        draw.ellipse((inset, inset, edge, edge), fill=fill)
+    finder = finder.resize((size // scale, size // scale), Image.Resampling.LANCZOS)
+    for origin in finder_origins(matrix):
+        image.paste(finder, origin)
+
+
+def svg_circular_eyes(matrix: qrcode.QRCode, fill: str) -> str:
+    module = matrix.box_size
+    shapes = []
+    for left, top in finder_origins(matrix):
+        x = trim_number(left + 3.5 * module)
+        y = trim_number(top + 3.5 * module)
+        ring = f'<circle cx="{x}" cy="{y}" r="{3 * module}"'
+        shapes.append(f'{ring} fill="none" stroke="{fill}" stroke-width="{module}"/>')
+        shapes.append(f'<circle cx="{x}" cy="{y}" r="{trim_number(1.5 * module)}" fill="{fill}"/>')
+    return "".join(shapes)
+
+
 def svg_gradient_defs(
     color_mode: str,
     foreground: tuple[int, int, int],
@@ -232,11 +316,13 @@ def svg_gradient_defs(
 
     start_color = color_to_hex(foreground)
     end_color = color_to_hex(foreground_2)
+    if mode == "square":
+        return svg_square_gradient(start_color, end_color, image_size), "url(#qr-gradient)"
+
     if image_size is None:
         horizontal_coords = 'x1="0%" y1="0%" x2="100%" y2="0%"'
         vertical_coords = 'x1="0%" y1="0%" x2="0%" y2="100%"'
         radial_coords = 'cx="50%" cy="50%" r="70%"'
-        square_coords = 'cx="50%" cy="50%" r="55%" fx="50%" fy="50%"'
         gradient_units = ""
     else:
         midpoint = trim_number(image_size / 2)
@@ -246,23 +332,16 @@ def svg_gradient_defs(
             f'cx="{midpoint}" cy="{midpoint}" '
             f'r="{trim_number(image_size * 0.7)}"'
         )
-        square_coords = (
-            f'cx="{midpoint}" cy="{midpoint}" '
-            f'r="{trim_number(image_size * 0.55)}" '
-            f'fx="{midpoint}" fy="{midpoint}"'
-        )
         gradient_units = ' gradientUnits="userSpaceOnUse"'
 
     if mode == "horizontal":
         gradient = f'<linearGradient id="qr-gradient" {horizontal_coords}{gradient_units}>'
     elif mode == "vertical":
         gradient = f'<linearGradient id="qr-gradient" {vertical_coords}{gradient_units}>'
-    elif mode == "radial":
-        gradient = f'<radialGradient id="qr-gradient" {radial_coords}{gradient_units}>'
     else:
-        gradient = f'<radialGradient id="qr-gradient" {square_coords}{gradient_units}>'
+        gradient = f'<radialGradient id="qr-gradient" {radial_coords}{gradient_units}>'
 
-    tag_name = "radialGradient" if mode in {"radial", "square"} else "linearGradient"
+    tag_name = "radialGradient" if mode == "radial" else "linearGradient"
     defs = (
         f"<defs>{gradient}"
         f'<stop offset="0%" stop-color="{start_color}"/>'
@@ -270,6 +349,25 @@ def svg_gradient_defs(
         f"</{tag_name}></defs>"
     )
     return defs, "url(#qr-gradient)"
+
+
+def svg_square_gradient(start_color: str, end_color: str, image_size: int | None) -> str:
+    size = 1 if image_size is None else image_size
+    units = "objectBoundingBox" if image_size is None else "userSpaceOnUse"
+    # Overlap the four wedges slightly to avoid antialiasing gaps along their diagonals.
+    wedges = "".join(
+        f'<path d="M-.002 0H1.002L.5 .502Z" fill="url(#qr-square-side)" '
+        f'transform="rotate({angle} .5 .5)"/>'
+        for angle in (0, 90, 180, 270)
+    )
+    return (
+        '<defs><linearGradient id="qr-square-side" gradientUnits="userSpaceOnUse" '
+        'x1="0" y1=".5" x2="0" y2="0">'
+        f'<stop offset="0" stop-color="{start_color}"/>'
+        f'<stop offset="1" stop-color="{end_color}"/></linearGradient>'
+        f'<pattern id="qr-gradient" patternUnits="{units}" width="{size}" height="{size}" '
+        f'viewBox="0 0 1 1">{wedges}</pattern></defs>'
+    )
 
 
 def module_position(row: int, col: int, border: int, box_size: int) -> tuple[int, int]:

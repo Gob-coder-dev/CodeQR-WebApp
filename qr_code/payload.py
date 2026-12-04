@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+from decimal import Decimal
 from urllib.parse import quote, urlencode
 
 from qr_code.options import QRCodeRequestError, parse_bool
@@ -16,15 +18,14 @@ SUPPORTED_QR_TYPES = {
     "location",
 }
 WIFI_SECURITY_TYPES = {"WPA", "WEP", "nopass"}
-LOCAL_PHONE_PREFIXES = {
-    "fr": ("33", 10, "0"),
-    "es": ("34", 9, ""),
-    "en": ("1", 10, ""),
-}
+DECIMAL_COORDINATE = re.compile(r"[+-]?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)")
+PHONE_SEPARATORS = re.compile(r"[\s().-]+")
+PHONE_NUMBER = re.compile(r"\+?[0-9]+")
 
 
 def payload_value(payload, key: str) -> str:
-    return str(payload.get(key, "") or "").strip()
+    value = payload.get(key)
+    return "" if value is None else str(value).strip()
 
 
 def require_value(payload, key: str, message: str) -> str:
@@ -54,7 +55,8 @@ def build_qr_payload(payload) -> str:
         return build_email_payload(payload)
 
     if qr_type == "phone":
-        return f"tel:{normalize_phone_number(require_value(payload, 'phone_number', 'Please enter a phone number.'), payload)}"
+        phone_number = require_value(payload, "phone_number", "Please enter a phone number.")
+        return f"tel:{normalize_phone_number(phone_number)}"
 
     if qr_type == "sms":
         return build_sms_payload(payload)
@@ -76,7 +78,9 @@ def escape_wifi_value(value: str) -> str:
 
 
 def build_wifi_payload(payload) -> str:
-    ssid = require_value(payload, "wifi_ssid", "Please enter a Wi-Fi network name.")
+    ssid = payload.get("wifi_ssid")
+    if not isinstance(ssid, str) or not ssid:
+        raise QRCodeRequestError("Please enter a Wi-Fi network name.")
     raw_security = payload_value(payload, "wifi_security")
     if not raw_security:
         security = "WPA"
@@ -88,7 +92,11 @@ def build_wifi_payload(payload) -> str:
     if security not in WIFI_SECURITY_TYPES:
         raise QRCodeRequestError("Selected Wi-Fi security type is not supported.")
 
-    password = payload_value(payload, "wifi_password")
+    password = "" if security == "nopass" else payload.get("wifi_password")
+    if password is None:
+        password = ""
+    if not isinstance(password, str):
+        raise QRCodeRequestError("Wi-Fi password must be text.")
     hidden = "true" if parse_bool(payload.get("wifi_hidden")) else "false"
 
     return (
@@ -101,54 +109,44 @@ def build_wifi_payload(payload) -> str:
 
 def build_email_payload(payload) -> str:
     recipient = require_value(payload, "email_to", "Please enter an email recipient.")
+    address = quote(recipient, safe="@!$'()*+,-._~")
+    subject = payload_value(payload, "email_subject")
+    if "\r" in subject or "\n" in subject:
+        raise QRCodeRequestError("Email subject must be a single line.")
+    body = payload_value(payload, "email_body").replace("\r\n", "\n").replace("\r", "\n")
     query = {
         key: value
         for key, value in {
-            "subject": payload_value(payload, "email_subject"),
-            "body": payload_value(payload, "email_body"),
+            "subject": subject,
+            "body": body.replace("\n", "\r\n"),
         }.items()
         if value
     }
 
     if not query:
-        return f"mailto:{recipient}"
+        return f"mailto:{address}"
 
-    return f"mailto:{recipient}?{urlencode(query)}"
+    return f"mailto:{address}?{urlencode(query, quote_via=quote)}"
 
 
 def build_sms_payload(payload) -> str:
-    phone_number = require_value(payload, "sms_number", "Please enter an SMS phone number.")
+    number = require_value(payload, "sms_number", "Please enter an SMS phone number.")
+    phone_number = normalize_phone_number(number)
     message = payload_value(payload, "sms_message")
     if not message:
-        return f"sms:{normalize_phone_number(phone_number, payload)}"
+        return f"sms:{phone_number}"
 
-    return f"sms:{normalize_phone_number(phone_number, payload)}?body={quote(message)}"
+    return f"sms:{phone_number}?body={quote(message, safe='')}"
 
 
-def normalize_phone_number(value: str, payload) -> str:
-    raw_value = value.strip()
-    has_plus = raw_value.startswith("+")
-    digits = "".join(character for character in raw_value if character.isdigit())
-
-    if has_plus:
-        return f"+{digits}"
-
-    if digits.startswith("00") and len(digits) > 2:
-        return f"+{digits[2:]}"
-
-    language = payload_value(payload, "ui_language").lower()
-    country_code, expected_length, trunk_prefix = LOCAL_PHONE_PREFIXES.get(
-        language,
-        ("", 0, ""),
-    )
-    if country_code and len(digits) == expected_length:
-        if trunk_prefix:
-            if digits.startswith(trunk_prefix):
-                return f"+{country_code}{digits[len(trunk_prefix):]}"
-        else:
-            return f"+{country_code}{digits}"
-
-    return digits or raw_value
+def normalize_phone_number(value: str, payload=None) -> str:
+    """Normalize phone formatting independently of the caller's locale."""
+    number = PHONE_SEPARATORS.sub("", value)
+    if not PHONE_NUMBER.fullmatch(number):
+        raise QRCodeRequestError("Please enter a valid phone number.")
+    if number.startswith("00") and len(number) > 2:
+        return f"+{number[2:]}"
+    return number
 
 
 def escape_vcard_value(value: str) -> str:
@@ -197,7 +195,7 @@ def build_contact_payload(payload) -> str:
         value = payload_value(payload, field_name)
         if value:
             if field_name == "contact_phone":
-                value = normalize_phone_number(value, payload)
+                value = normalize_phone_number(value)
             lines.append(f"{vcard_name}:{escape_vcard_value(value)}")
 
     lines.append("END:VCARD")
@@ -205,18 +203,23 @@ def build_contact_payload(payload) -> str:
 
 
 def build_location_payload(payload) -> str:
-    latitude = require_value(payload, "location_latitude", "Please enter a latitude.")
-    longitude = require_value(payload, "location_longitude", "Please enter a longitude.")
-    validate_coordinate(latitude, -90, 90, "Latitude")
-    validate_coordinate(longitude, -180, 180, "Longitude")
+    latitude = validate_coordinate(payload.get("location_latitude"), -90, 90, "Latitude")
+    longitude = validate_coordinate(payload.get("location_longitude"), -180, 180, "Longitude")
     return f"geo:{latitude},{longitude}"
 
 
-def validate_coordinate(value: str, minimum: int, maximum: int, field_name: str) -> None:
-    try:
-        coordinate = float(value)
-    except ValueError as error:
-        raise QRCodeRequestError(f"{field_name} must be a valid number.") from error
-
+def validate_coordinate(value: str | float | int | None, minimum: int, maximum: int, field_name: str) -> str:
+    if value is None or value == "":
+        raise QRCodeRequestError(f"Please enter a {field_name.lower()}.")
+    if isinstance(value, float):
+        coordinate = Decimal(str(value))
+    else:
+        text = str(value).strip()
+        if len(text) > 32 or not DECIMAL_COORDINATE.fullmatch(text):
+            raise QRCodeRequestError(f"{field_name} must be a valid number.")
+        coordinate = Decimal(text.replace(",", "."))
+    if not coordinate.is_finite():
+        raise QRCodeRequestError(f"{field_name} must be a valid number.")
     if coordinate < minimum or coordinate > maximum:
         raise QRCodeRequestError(f"{field_name} is outside the valid range.")
+    return format(coordinate, "f")

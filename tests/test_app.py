@@ -1,8 +1,12 @@
 import io
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+from xml.etree import ElementTree
 
+import pytest
 from PIL import Image, ImageDraw
 
-from app import create_app
+from app import MAX_REQUEST_BYTES, create_app
 
 
 def build_logo_file() -> io.BytesIO:
@@ -39,6 +43,8 @@ def test_index_page_renders():
     assert b"logo-size" in response.data
     assert b"error-correction" in response.data
     assert b"border-size" in response.data
+    assert b"readability-warnings" in response.data
+    assert b"/static/icon.png" in response.data
     assert b"content-delight" in response.data
     assert b"contact-delight" in response.data
     assert b"wifi-delight" in response.data
@@ -260,3 +266,78 @@ def test_health_endpoint_returns_ok():
 
     assert response.status_code == 200
     assert response.json == {"status": "ok"}
+
+
+@pytest.mark.parametrize("data", [b"[]", b"null", b"{broken", b'{"text": [1]}', b'{"text":"\\ud800"}'])
+def test_qr_code_endpoint_rejects_invalid_json(data):
+    response = create_app().test_client().post("/api/qr-code", data=data, content_type="application/json")
+    assert response.status_code == 400
+    assert response.is_json
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_qr_code_endpoint_returns_413_for_a_request_over_the_body_limit():
+    response = create_app().test_client().post(
+        "/api/qr-code", data=b" " * (MAX_REQUEST_BYTES + 1), content_type="application/json",
+    )
+    assert response.status_code == 413
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+@pytest.mark.parametrize("output_format", ["png", "svg"])
+def test_qr_code_endpoint_handles_exceeded_capacity(output_format):
+    response = create_app().test_client().post(
+        "/api/qr-code", json={"text": "a" * 3100, "output_format": output_format},
+    )
+    assert response.status_code == 400
+    assert "too long" in response.json["error"]
+
+
+def test_qr_code_endpoint_keeps_payload_out_of_svg_metadata_and_cache():
+    client = create_app().test_client()
+    response = client.post("/api/qr-code", data={"text": "dummy-private-text\x01", "output_format": "svg"})
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert b"dummy-private-text" not in response.data
+    assert ElementTree.fromstring(response.data).get("aria-label") == "QR code"
+
+
+@pytest.mark.parametrize("size,file_format", [((24, 24), "BMP"), ((4097, 2), "PNG"), ((4096, 2048), "PNG")])
+def test_qr_code_endpoint_rejects_unsupported_or_oversized_logos(size, file_format):
+    upload = io.BytesIO()
+    Image.new("1", size).save(upload, format=file_format)
+    upload.seek(0)
+    response = create_app().test_client().post(
+        "/api/qr-code", data={"text": "Hello", "logo": (upload, "logo.png")},
+    )
+    assert response.status_code == 400
+    assert "Logo" in response.json["error"]
+
+
+def test_qr_code_endpoint_releases_render_slot_after_error(monkeypatch):
+    entered = Event()
+    finish = Event()
+    app = create_app(max_concurrent_renders=1)
+
+    def wait_then_reject(_payload):
+        from qr_code.options import QRCodeRequestError
+
+        entered.set()
+        assert finish.wait(timeout=5)
+        raise QRCodeRequestError("Test validation error.")
+
+    with monkeypatch.context() as patch, ThreadPoolExecutor(max_workers=1) as pool:
+        patch.setattr("app.build_qr_payload", wait_then_reject)
+        pending = pool.submit(app.test_client().post, "/api/qr-code", json={"text": "One"})
+        try:
+            assert entered.wait(timeout=5)
+            busy = app.test_client().post("/api/qr-code", json={"text": "Two"})
+            assert busy.status_code == 503
+            assert busy.headers["Retry-After"] == "1"
+        finally:
+            finish.set()
+        assert pending.result(timeout=5).status_code == 400
+
+    response = app.test_client().post("/api/qr-code", json={"text": "Three"})
+    assert response.status_code == 200

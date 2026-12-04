@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import io
-from html import escape
+from dataclasses import dataclass
 from typing import BinaryIO
 
 import qrcode
+from PIL import Image
+from qrcode.exceptions import DataOverflowError
+from qrcode.image.styles.colormasks import SolidFillColorMask
 from qrcode.image.styledpil import StyledPilImage
 
 from qr_code.options import (
@@ -18,6 +21,7 @@ from qr_code.options import (
     DEFAULT_LOGO_SIZE_RATIO,
     DEFAULT_MODULE_STYLE,
     DEFAULT_QUALITY,
+    MAX_PNG_DIMENSION,
     QRCodeRequestError,
     color_to_hex,
     contrast_ratio,
@@ -27,29 +31,48 @@ from qr_code.options import (
     resolve_box_size,
     resolve_color_mode,
     resolve_error_correction,
-    resolve_eye_style,
     resolve_logo_size_ratio,
     resolve_module_style,
 )
 from qr_code.rendering import (
-    EYE_DRAWERS,
     MODULE_DRAWERS,
-    build_color_mask,
     build_eye_drawer,
     build_module_drawer,
     clear_intersecting_modules,
+    colorize_qr,
+    draw_circular_eyes,
+    effective_eye_style,
     is_eye_module,
     load_logo_image,
     logo_to_data_uri,
     paste_logo,
     prepare_logo,
+    svg_circular_eyes,
     svg_gradient_defs,
     svg_shapes_from_grid,
 )
 
+MAX_QR_BYTES = 7089  # Maximum capacity, with numeric content and low error correction.
+CAPACITY_ERROR = "Content is too long for the selected QR code settings."
 
-def generate_qr_svg(
+
+@dataclass(frozen=True)
+class PreparedQR:
+    matrix: qrcode.QRCode
+    image_size: int
+    module_style: str
+    eye_style: str
+    color_mode: str
+    foreground: tuple[int, int, int]
+    foreground_2: tuple[int, int, int]
+    background: tuple[int, int, int]
+    transparent: bool
+    logo: tuple[Image.Image, tuple[int, int, int, int]] | None
+
+
+def prepare_qr(
     text: str,
+    max_dimension: int | None,
     *,
     foreground_color: str = DEFAULT_FOREGROUND_COLOR,
     foreground_color_2: str = DEFAULT_FOREGROUND_COLOR_2,
@@ -63,163 +86,122 @@ def generate_qr_svg(
     transparent_background: bool | str = False,
     logo_size: str | float | int | None = DEFAULT_LOGO_SIZE_RATIO,
     logo_file: BinaryIO | None = None,
-) -> bytes:
+) -> PreparedQR:
     value = "" if text is None else str(text).strip()
     if not value:
         raise QRCodeRequestError("Please enter a text or a link before generating a QR code.")
+    if len(value) > MAX_QR_BYTES:
+        raise QRCodeRequestError(CAPACITY_ERROR)
+    try:
+        data = value.encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise QRCodeRequestError("QR fields must be valid Unicode text.") from error
+    if len(data) > MAX_QR_BYTES:
+        raise QRCodeRequestError(CAPACITY_ERROR)
 
     foreground = normalize_hex_color(foreground_color, DEFAULT_FOREGROUND_COLOR, "QR color")
-    foreground_2 = normalize_hex_color(
-        foreground_color_2,
-        DEFAULT_FOREGROUND_COLOR_2,
-        "Second QR color",
-    )
+    foreground_2 = normalize_hex_color(foreground_color_2, DEFAULT_FOREGROUND_COLOR_2, "Second QR color")
     background = normalize_hex_color(background_color, DEFAULT_BACKGROUND_COLOR, "Background color")
-    is_transparent = parse_bool(transparent_background)
-    if not is_transparent and contrast_ratio(foreground, background) < 3:
+    transparent = parse_bool(transparent_background)
+    if not transparent and contrast_ratio(foreground, background) < 3:
         raise QRCodeRequestError("QR color and background color need more contrast.")
 
     module_style = resolve_module_style(module_style, MODULE_DRAWERS)
-    eye_style = resolve_eye_style(eye_style, EYE_DRAWERS)
+    eye_style = effective_eye_style(eye_style, module_style)
     color_mode = resolve_color_mode(color_mode)
     box_size = resolve_box_size(quality)
-    logo_size_ratio = resolve_logo_size_ratio(logo_size)
-    logo = load_logo_image(logo_file)
-    correction_level = resolve_error_correction(error_correction, has_logo=logo is not None)
     border = resolve_border_size(border_size)
+    logo_ratio = resolve_logo_size_ratio(logo_size)
+    logo = load_logo_image(logo_file)
+    correction = resolve_error_correction(error_correction, has_logo=logo is not None)
+
+    matrix = qrcode.QRCode(error_correction=correction, box_size=box_size, border=border)
+    matrix.add_data(data)
+    try:
+        # qrcode 8.2 raises ValueError when no version in 1–40 fits the data.
+        matrix.best_fit()
+    except ValueError as error:
+        raise QRCodeRequestError(CAPACITY_ERROR) from error
+    try:
+        matrix.make(fit=False)
+    except DataOverflowError as error:
+        raise QRCodeRequestError(CAPACITY_ERROR) from error
+
+    total_modules = matrix.modules_count + 2 * border
+    if max_dimension is not None:
+        matrix.box_size = min(box_size, max_dimension // total_modules)
+    image_size = total_modules * matrix.box_size
     prepared_logo = None
+    if logo is not None:
+        # A centered logo must fit between the finder patterns of small QR versions.
+        finder_gap = (matrix.modules_count - 14) * matrix.box_size
+        prepared_logo = prepare_logo(logo, image_size, min(logo_ratio, finder_gap / image_size))
+        if prepared_logo is not None:
+            clear_intersecting_modules(matrix, prepared_logo[1])
 
-    qr_code = qrcode.QRCode(
-        version=None,
-        error_correction=correction_level,
-        box_size=box_size,
-        border=border,
+    return PreparedQR(
+        matrix, image_size, module_style, eye_style, color_mode,
+        foreground, foreground_2, background, transparent, prepared_logo,
     )
-    qr_code.add_data(value)
-    qr_code.make(fit=True)
 
-    image_size = (qr_code.modules_count + qr_code.border * 2) * qr_code.box_size
-    if logo:
-        prepared_logo = prepare_logo(logo, image_size, logo_size_ratio)
-        if prepared_logo:
-            _, logo_box = prepared_logo
-            clear_intersecting_modules(qr_code, logo_box)
 
-    defs, fill = svg_gradient_defs(color_mode, foreground, foreground_2, image_size)
-    background_rect = ""
-    if not is_transparent:
-        background_rect = (
-            f'<rect width="100%" height="100%" fill="{color_to_hex(background)}"/>'
-        )
+def generate_qr_svg(text: str, **options) -> bytes:
+    qr = prepare_qr(text, None, **options)
+    matrix = qr.matrix
+    defs, fill = svg_gradient_defs(qr.color_mode, qr.foreground, qr.foreground_2, qr.image_size)
+    background = ""
+    if not qr.transparent:
+        background = f'<rect width="100%" height="100%" fill="{color_to_hex(qr.background)}"/>'
 
-    module_count = qr_code.modules_count
-    style_grid: list[list[str | None]] = []
-    for row, module_row in enumerate(qr_code.modules):
-        style_row = []
+    circular_eyes = qr.eye_style == "circle"
+    style_grid = []
+    for row, module_row in enumerate(matrix.modules):
+        styles = []
         for col, is_active in enumerate(module_row):
-            if not is_active:
-                style_row.append(None)
-                continue
+            style = None
+            if is_active:
+                if is_eye_module(row, col, matrix.modules_count):
+                    style = None if circular_eyes else qr.eye_style
+                else:
+                    style = qr.module_style
+            styles.append(style)
+        style_grid.append(styles)
 
-            style = module_style
-            if is_eye_module(row, col, module_count):
-                style = module_style if eye_style == "match" else eye_style
-            style_row.append(style)
-        style_grid.append(style_row)
-
-    shapes = svg_shapes_from_grid(style_grid, qr_code.border, box_size, fill)
-
+    shapes = svg_shapes_from_grid(style_grid, matrix.border, matrix.box_size, fill)
+    eyes = svg_circular_eyes(matrix, fill) if circular_eyes else ""
     logo_element = ""
-    if prepared_logo:
-        prepared_image, logo_box = prepared_logo
-        left, top, right, bottom = logo_box
+    if qr.logo is not None:
+        logo, (left, top, right, bottom) = qr.logo
         logo_element = (
             f'<image x="{left}" y="{top}" width="{right - left}" height="{bottom - top}" '
-            f'href="{logo_to_data_uri(prepared_image)}"/>'
+            f'href="{logo_to_data_uri(logo)}"/>'
         )
 
-    svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{image_size}" '
-        f'height="{image_size}" viewBox="0 0 {image_size} {image_size}" '
-        f'role="img" aria-label="{escape(value)}">'
-        f"{defs}{background_rect}{''.join(shapes)}{logo_element}</svg>"
-    )
-    return svg.encode("utf-8")
+    size = qr.image_size
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
+        f'viewBox="0 0 {size} {size}" role="img" aria-label="QR code">'
+        f"{defs}{background}{''.join(shapes)}{eyes}{logo_element}</svg>"
+    ).encode("utf-8")
 
 
-def generate_qr_png(
-    text: str,
-    *,
-    foreground_color: str = DEFAULT_FOREGROUND_COLOR,
-    foreground_color_2: str = DEFAULT_FOREGROUND_COLOR_2,
-    background_color: str = DEFAULT_BACKGROUND_COLOR,
-    module_style: str = DEFAULT_MODULE_STYLE,
-    eye_style: str = DEFAULT_EYE_STYLE,
-    quality: str = DEFAULT_QUALITY,
-    error_correction: str = DEFAULT_ERROR_CORRECTION,
-    border_size: str = DEFAULT_BORDER_SIZE,
-    color_mode: str = DEFAULT_COLOR_MODE,
-    transparent_background: bool | str = False,
-    logo_size: str | float | int | None = DEFAULT_LOGO_SIZE_RATIO,
-    logo_file: BinaryIO | None = None,
-) -> bytes:
-    value = "" if text is None else str(text).strip()
-    if not value:
-        raise QRCodeRequestError("Please enter a text or a link before generating a QR code.")
-
-    foreground = normalize_hex_color(foreground_color, DEFAULT_FOREGROUND_COLOR, "QR color")
-    foreground_2 = normalize_hex_color(
-        foreground_color_2,
-        DEFAULT_FOREGROUND_COLOR_2,
-        "Second QR color",
-    )
-    background = normalize_hex_color(background_color, DEFAULT_BACKGROUND_COLOR, "Background color")
-    is_transparent = parse_bool(transparent_background)
-    if not is_transparent and contrast_ratio(foreground, background) < 3:
-        raise QRCodeRequestError("QR color and background color need more contrast.")
-
-    module_style = resolve_module_style(module_style, MODULE_DRAWERS)
-    color_mode = resolve_color_mode(color_mode)
-    box_size = resolve_box_size(quality)
-    logo_size_ratio = resolve_logo_size_ratio(logo_size)
-    logo = load_logo_image(logo_file)
-    correction_level = resolve_error_correction(error_correction, has_logo=logo is not None)
-    border = resolve_border_size(border_size)
-    prepared_logo = None
-    qr_code = qrcode.QRCode(
-        version=None,
-        error_correction=correction_level,
-        box_size=box_size,
-        border=border,
-    )
-    qr_code.add_data(value)
-    qr_code.make(fit=True)
-
-    if logo:
-        image_size = (qr_code.modules_count + qr_code.border * 2) * qr_code.box_size
-        prepared_logo = prepare_logo(logo, image_size, logo_size_ratio)
-        if prepared_logo:
-            _, logo_box = prepared_logo
-            clear_intersecting_modules(qr_code, logo_box)
-
-    image = qr_code.make_image(
+def generate_qr_png(text: str, **options) -> bytes:
+    qr = prepare_qr(text, MAX_PNG_DIMENSION, **options)
+    circular_eyes = qr.eye_style == "circle"
+    eye_style = "square" if circular_eyes else qr.eye_style
+    image = qr.matrix.make_image(
         image_factory=StyledPilImage,
-        module_drawer=build_module_drawer(module_style),
-        eye_drawer=build_eye_drawer(eye_style, module_style),
-        color_mask=build_color_mask(
-            color_mode,
-            foreground,
-            foreground_2,
-            background,
-            is_transparent,
-        ),
+        module_drawer=build_module_drawer(qr.module_style),
+        eye_drawer=build_eye_drawer(eye_style, qr.module_style),
+        color_mask=SolidFillColorMask(),
     )
-    output_image = image.get_image()
-
-    if prepared_logo:
-        prepared_image, logo_box = prepared_logo
-        output_image = paste_logo(output_image, prepared_image, logo_box)
+    mask = image.get_image()
+    if circular_eyes:
+        draw_circular_eyes(mask, qr.matrix)
+    output = colorize_qr(mask, qr.color_mode, qr.foreground, qr.foreground_2, qr.background, qr.transparent)
+    if qr.logo is not None:
+        output = paste_logo(output, *qr.logo)
 
     buffer = io.BytesIO()
-    output_image.save(buffer, format="PNG")
+    output.save(buffer, format="PNG")
     return buffer.getvalue()

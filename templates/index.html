@@ -9,7 +9,7 @@
       name="description"
       content="Cr&eacute;ez des QR codes PNG ou SVG pour liens, Wi-Fi, email, t&eacute;l&eacute;phone, SMS, contact et localisation, avec couleurs, formes, logo, correction d'erreur et marge personnalisables."
     >
-    <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ url_for('static', filename='icon.png') }}" type="image/png" sizes="64x64">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   </head>
   <body>
@@ -69,10 +69,9 @@
       </section>
 
       <section class="panel">
-        <form id="qr-form" class="form" enctype="multipart/form-data" novalidate>
+        <form id="qr-form" class="form" action="{{ url_for('create_qr_code') }}" method="post" enctype="multipart/form-data" novalidate>
           <fieldset class="content-section">
             <legend data-i18n="content.legend">Contenu</legend>
-            <input id="ui-language" name="ui_language" type="hidden" value="fr">
 
             <div class="field">
               <label for="qr-type" data-i18n="content.typeLabel">Type de QR code</label>
@@ -119,7 +118,7 @@
 
                 <div id="wifi-password-field" class="field">
                   <label for="wifi-password" data-i18n="wifi.password">Mot de passe</label>
-                  <input id="wifi-password" name="wifi_password" type="text" autocomplete="off" disabled>
+                  <input id="wifi-password" name="wifi_password" type="password" autocomplete="off" disabled>
                 </div>
               </div>
 
@@ -399,10 +398,10 @@
                   <div class="field">
                     <label for="eye-style" data-i18n="shapes.eyes">Style des yeux</label>
                     <select id="eye-style" name="eye_style">
-                      <option value="square" data-i18n="module.square">Classique</option>
+                      <option value="square" selected data-i18n="module.square">Classique</option>
                       <option value="rounded" data-i18n="module.rounded">Arrondi</option>
-                      <option value="circle" data-i18n="module.circle">Points</option>
-                      <option value="match" selected data-i18n="module.match">Identique aux modules</option>
+                      <option value="circle" data-i18n="shapes.circularEyes">Ronds</option>
+                      <option value="match" data-i18n="module.match">Identique aux modules si compatible</option>
                     </select>
                   </div>
                 </div>
@@ -446,6 +445,8 @@
               </div>
             </div>
           </details>
+
+          <ul id="readability-warnings" class="readability-warnings" aria-live="polite" hidden></ul>
 
           <button id="submit-button" class="button" type="submit">
             <span data-i18n="buttons.generate">G&eacute;n&eacute;rer un aper&ccedil;u</span>

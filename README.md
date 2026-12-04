@@ -11,12 +11,11 @@ The app does not store submitted QR code content. It renders a web page, accepts
 - shows a preview before download
 - can copy the generated QR code image to the clipboard
 - supports solid colors and gradients
-- supports custom foreground, secondary, background, and caption colors
+- supports custom foreground, secondary, and background colors
 - supports transparent backgrounds
 - customizes module shapes and QR eye styles
 - supports central logos with cleaned QR modules underneath
 - supports logo size, resolution quality, error correction, and margin size
-- can add a caption below the QR code
 - displays readability warnings for risky settings
 - sanitizes the output file name automatically
 - ready for local development, Docker, and Render
@@ -55,6 +54,7 @@ The app does not store submitted QR code content. It renders a web page, accepts
 |-- templates/
 |   `-- index.html
 |-- static/
+|   |-- icon.png
 |   |-- css/
 |   |   |-- base.css
 |   |   |-- delight.css
@@ -127,6 +127,8 @@ http://127.0.0.1:5000
 
 If a local `.venv` exists, `app.py` and `serve.py` automatically reuse it even when they are started from another Python interpreter.
 
+Waitress and Flask both cap request bodies at 3 MiB. The server allows two simultaneous generations per process by default and replies with `503` and `Retry-After` while all slots are in use. Set `QR_MAX_CONCURRENT_RENDERS` to adjust the limit for the available memory and CPU.
+
 ## Docker
 
 Build the image:
@@ -194,7 +196,7 @@ SUPABASE_SECRET_KEY=sb_secret_xxxxx
 ANALYTICS_ENABLED=true
 ```
 
-The secret key must stay server-side only. When enabled, the app records one `server_visit` event for `/` and one `qr_generated` event after a successful `/api/qr-code` generation.
+The secret key must stay server-side only. When enabled, the app queues a `server_visit` event for `/` and a `qr_generated` event after a successful `/api/qr-code` generation. A single background worker sends events to Supabase. Analytics are best effort and events can be dropped when the queue is full or delivery fails.
 
 Useful Supabase queries:
 
@@ -244,9 +246,10 @@ Advanced options include:
 - transparent background
 - module and eye shapes
 - central logo
-- caption below the image
 
-The readability panel gives non-blocking warnings when settings may reduce scan reliability, such as low contrast, small margins, large logos, or transparent backgrounds with light QR colors.
+The readability panel gives non-blocking warnings about low contrast, transparency, small margins, circular finder patterns, and large logos. A four-module margin and square finder patterns are the defaults. The "match" option keeps square finder patterns for decorative module shapes that do not scan reliably as finder patterns.
+
+PNG exports are capped at 4,096 pixels per side. Logos must be PNG, JPEG, or WebP, fit within 4,096 pixels per side and 8 megapixels, and occupy at most 2 MiB. For phone, SMS, and contact numbers, use an explicit international prefix to generate an internationally dialable number. Local numbers keep their local digits regardless of the interface language.
 
 ## Frontend Notes
 
@@ -305,12 +308,8 @@ It accepts form data or JSON. Common fields include:
 - `transparent_background`
 - `logo`
 - `logo_size`
-- `caption_enabled`
-- `caption_text`
-- `caption_size`
-- `caption_color`
 
-The endpoint returns an image attachment with either `image/png` or `image/svg+xml`.
+The endpoint returns an image attachment with either `image/png` or `image/svg+xml` and sends `Cache-Control: no-store`. Without JavaScript, the text form posts directly to the endpoint and downloads the attachment. Invalid inputs return a JSON error with HTTP `400`. Waitress can reject oversized requests before Flask handles them.
 
 ## Where Is the File Saved?
 
@@ -324,6 +323,16 @@ Because this is a web app, the browser controls where the file is saved:
 ```powershell
 pytest
 ```
+
+The test suite verifies that PNG and SVG exports decode with ZXing. To also run the Chromium browser tests in PowerShell, install the browser and enable the browser tests.
+
+```powershell
+python -m playwright install --only-shell chromium
+$env:QR_BROWSER_TESTS = '1'
+python -m pytest
+```
+
+GitHub Actions runs the suite on Python 3.13, builds the Docker image, and checks runtime dependencies for known vulnerabilities. Update and verify the pins in `requirements.txt` when upgrading production dependencies.
 
 ## License
 

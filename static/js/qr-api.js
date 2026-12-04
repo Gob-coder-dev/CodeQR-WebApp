@@ -9,6 +9,10 @@
     "Selected error correction level is not supported.": "backend.invalidErrorCorrection",
     "Please enter a text or a link before generating a QR code.": "backend.emptyText",
     "Please enter a contact first name and last name.": "validation.contact",
+    "Please enter a valid phone number.": "validation.phone",
+    "Content is too long for the selected QR code settings.": "backend.capacity",
+    "Logo dimensions must fit within 4096 pixels per side and 8 megapixels.": "backend.logoDimensions",
+    "Logo must be a valid PNG, JPEG, or WebP image.": "backend.logoFormat",
   };
 
   function fallbackName(rawName, extension = "png") {
@@ -35,21 +39,33 @@
   }
 
   function createQrApi({ elements }) {
-    async function generateQrCode({ text, filename, logoFile }) {
+    async function generateQrCode(signal) {
       const formData = new FormData(elements.form);
-      formData.set("text", text);
-      formData.set("filename", filename);
-
-      if (!logoFile) {
+      if (!elements.logoField.files.length) {
         formData.delete("logo");
       }
 
-      const response = await fetch("/api/qr-code", {
-        method: "POST",
-        body: formData,
-      });
+      let response;
+      try {
+        response = await fetch(elements.form.action, {
+          method: elements.form.method,
+          body: formData,
+          signal,
+        });
+      } catch (error) {
+        if (error instanceof TypeError) {
+          throw new Error("errors.generationFailed", { cause: error });
+        }
+        throw error;
+      }
 
       if (!response.ok) {
+        if (response.status === 413) {
+          throw new Error("backend.requestSize");
+        }
+        if (response.status === 503) {
+          throw new Error("backend.busy");
+        }
         const errorPayload = await response.json().catch(() => null);
         const errorMessage = errorPayload?.error || "errors.generationFailed";
         throw new Error(backendErrorKeys[errorMessage] || errorMessage);
@@ -57,8 +73,8 @@
 
       const blob = await response.blob();
       const contentDisposition = response.headers.get("Content-Disposition");
-      const extension = elements.outputFormatField.value === "svg" ? "svg" : "png";
-      const downloadName = extractFilename(contentDisposition) || fallbackName(filename, extension);
+      const extension = blob.type === "image/svg+xml" ? "svg" : "png";
+      const downloadName = extractFilename(contentDisposition) || fallbackName(formData.get("filename"), extension);
 
       return { blob, downloadName };
     }

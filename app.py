@@ -5,6 +5,7 @@ import os
 import sys
 from http import HTTPStatus
 from pathlib import Path
+from threading import BoundedSemaphore
 
 from bootstrap import ensure_project_interpreter
 
@@ -18,6 +19,7 @@ from qr_code.payload import build_qr_payload
 from qr_code.service import QRCodeRequestError, build_download_name, generate_qr_file
 
 MAX_REQUEST_BYTES = 3 * 1024 * 1024
+DEFAULT_CONCURRENT_RENDERS = 2
 
 
 def get_runtime_root() -> Path:
@@ -27,7 +29,10 @@ def get_runtime_root() -> Path:
     return Path(__file__).resolve().parent
 
 
-def create_app() -> Flask:
+def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> Flask:
+    if max_concurrent_renders < 1:
+        raise ValueError("At least one concurrent render must be allowed.")
+
     runtime_root = get_runtime_root()
     app = Flask(
         __name__,
@@ -35,6 +40,7 @@ def create_app() -> Flask:
         static_folder=str(runtime_root / "static"),
     )
     app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
+    render_slots = BoundedSemaphore(max_concurrent_renders)
 
     @app.get("/")
     def index() -> str:
@@ -48,41 +54,54 @@ def create_app() -> Flask:
     @app.errorhandler(RequestEntityTooLarge)
     def request_entity_too_large(_error):
         return (
-            jsonify({"error": "Logo image must be 2 MB or smaller."}),
+            jsonify({"error": "Request or form field is too large."}),
             HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
         )
 
-    @app.post("/api/qr-code")
-    def create_qr_code():
-        payload = request.get_json(silent=True) if request.is_json else None
-        if payload is None:
-            payload = request.form or {}
+    @app.after_request
+    def set_response_headers(response):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        if request.endpoint == "create_qr_code":
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
+    def render_qr_response():
+        if request.is_json:
+            payload = request.get_json(silent=True)
+            if not isinstance(payload, dict):
+                raise QRCodeRequestError("Request JSON must be an object.")
+            for value in payload.values():
+                if value is not None and not isinstance(value, (str, bool, int, float)):
+                    raise QRCodeRequestError("QR fields must be scalar values.")
+                if isinstance(value, str):
+                    try:
+                        value.encode("utf-8")
+                    except UnicodeEncodeError as error:
+                        raise QRCodeRequestError("QR fields must be valid Unicode text.") from error
+        else:
+            payload = request.form
         filename = payload.get("filename", "")
         logo_upload = request.files.get("logo")
         logo_file = logo_upload.stream if logo_upload and logo_upload.filename else None
 
-        try:
-            qr_payload = build_qr_payload(payload)
-            image_bytes, mimetype, extension = generate_qr_file(
-                qr_payload,
-                output_format=payload.get("output_format", ""),
-                foreground_color=payload.get("foreground_color", ""),
-                foreground_color_2=payload.get("foreground_color_2", ""),
-                background_color=payload.get("background_color", ""),
-                module_style=payload.get("module_style", ""),
-                eye_style=payload.get("eye_style", ""),
-                quality=payload.get("quality", ""),
-                error_correction=payload.get("error_correction", ""),
-                border_size=payload.get("border_size", ""),
-                color_mode=payload.get("color_mode", ""),
-                transparent_background=payload.get("transparent_background", ""),
-                logo_size=payload.get("logo_size", ""),
-                logo_file=logo_file,
-            )
-            download_name = build_download_name(filename, extension)
-        except QRCodeRequestError as error:
-            return jsonify({"error": str(error)}), HTTPStatus.BAD_REQUEST
+        qr_payload = build_qr_payload(payload)
+        image_bytes, mimetype, extension = generate_qr_file(
+            qr_payload,
+            output_format=payload.get("output_format", ""),
+            foreground_color=payload.get("foreground_color", ""),
+            foreground_color_2=payload.get("foreground_color_2", ""),
+            background_color=payload.get("background_color", ""),
+            module_style=payload.get("module_style", ""),
+            eye_style=payload.get("eye_style", ""),
+            quality=payload.get("quality", ""),
+            error_correction=payload.get("error_correction", ""),
+            border_size=payload.get("border_size", ""),
+            color_mode=payload.get("color_mode", ""),
+            transparent_background=payload.get("transparent_background", ""),
+            logo_size=payload.get("logo_size", ""),
+            logo_file=logo_file,
+        )
+        download_name = build_download_name(filename, extension)
 
         track_event("qr_generated")
         return send_file(
@@ -90,8 +109,22 @@ def create_app() -> Flask:
             mimetype=mimetype,
             as_attachment=True,
             download_name=download_name,
-            max_age=0,
         )
+
+    @app.post("/api/qr-code")
+    def create_qr_code():
+        if not render_slots.acquire(blocking=False):
+            return (
+                jsonify({"error": "The QR generator is busy. Please retry shortly."}),
+                HTTPStatus.SERVICE_UNAVAILABLE,
+                {"Retry-After": "1"},
+            )
+        try:
+            return render_qr_response()
+        except QRCodeRequestError as error:
+            return jsonify({"error": str(error)}), HTTPStatus.BAD_REQUEST
+        finally:
+            render_slots.release()
 
     return app
 

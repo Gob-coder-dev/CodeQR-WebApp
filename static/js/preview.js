@@ -80,7 +80,8 @@
     }
 
     async function copyCurrentPreview() {
-      if (!currentPreview) {
+      const preview = currentPreview;
+      if (!preview) {
         return;
       }
 
@@ -91,18 +92,26 @@
 
       try {
         const blob =
-          currentPreview.blob.type === "image/svg+xml"
-            ? await convertSvgBlobToPng(currentPreview.blob)
-            : currentPreview.blob;
+          preview.blob.type === "image/svg+xml"
+            ? await convertSvgBlobToPng(preview.blob)
+            : preview.blob;
+
+        if (currentPreview !== preview) {
+          return;
+        }
 
         await navigator.clipboard.write([
           new ClipboardItem({
             "image/png": blob,
           }),
         ]);
-        setStatus("status.copied", "success");
+        if (currentPreview === preview) {
+          setStatus("status.copied", "success");
+        }
       } catch (error) {
-        setStatus(error.message || "errors.copyFailed", "error");
+        if (currentPreview === preview) {
+          setStatus(error.message || "errors.copyFailed", "error");
+        }
       }
     }
 

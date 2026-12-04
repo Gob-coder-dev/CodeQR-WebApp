@@ -24,17 +24,46 @@
       return elements.colorModeField.value !== "solid";
     }
 
-    function currentColorValues() {
-      const colors = [
-        normalizeHexColor(elements.foregroundHexField.value || elements.foregroundColorField.value),
-      ];
+    function readColor(picker, hex) {
+      return normalizeHexColor(hex.value || picker.value);
+    }
 
+    function foregroundColors() {
+      const colors = [readColor(elements.foregroundColorField, elements.foregroundHexField)];
       if (usesGradientColor()) {
-        colors.push(normalizeHexColor(elements.foregroundHex2Field.value || elements.foregroundColor2Field.value));
+        colors.push(readColor(elements.foregroundColor2Field, elements.foregroundHex2Field));
+      }
+      return colors.filter(Boolean);
+    }
+
+    function luminance(color) {
+      const channels = [1, 3, 5].map((offset) => parseInt(color.slice(offset, offset + 2), 16) / 255);
+      const [red, green, blue] = channels.map((channel) => (
+        channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      ));
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    }
+
+    function hasLowContrast() {
+      const foreground = foregroundColors();
+      const background = elements.transparentBackgroundField.checked
+        ? "#FFFFFF"
+        : readColor(elements.backgroundColorField, elements.backgroundHexField);
+      if (!foreground.length || !background) {
+        return false;
       }
 
+      const backgroundLight = luminance(background);
+      const levels = foreground.map(luminance);
+      return levels.some((level) => (
+        (Math.max(level, backgroundLight) + 0.05) / (Math.min(level, backgroundLight) + 0.05) < 3
+      )) || (Math.min(...levels) < backgroundLight && Math.max(...levels) > backgroundLight);
+    }
+
+    function currentColorValues() {
+      const colors = foregroundColors();
       if (!elements.transparentBackgroundField.checked) {
-        colors.push(normalizeHexColor(elements.backgroundHexField.value || elements.backgroundColorField.value));
+        colors.push(readColor(elements.backgroundColorField, elements.backgroundHexField));
       }
 
       return colors.filter(Boolean);
@@ -86,6 +115,7 @@
     return {
       foregroundMatchesBackground,
       hasFrenchPalette,
+      hasLowContrast,
       isColorControl,
       normalizeHexColor,
       syncHexFromPicker,

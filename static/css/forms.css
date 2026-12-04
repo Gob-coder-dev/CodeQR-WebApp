@@ -305,3 +305,13 @@ input[type="file"] {
     grid-template-columns: 1fr;
   }
 }
+.readability-warnings {
+  margin: 0;
+  padding: 10px 14px 10px 32px;
+  border: 1px solid #bc812e;
+  border-radius: 12px;
+  background: #fff3dc;
+  color: #704307;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
