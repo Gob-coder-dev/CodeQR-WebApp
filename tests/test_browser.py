@@ -100,6 +100,23 @@ def test_native_form_posts_without_adding_input_to_url(browser, app_url):
         assert downloaded.value.suggested_filename == "Native-export.png"
 
 
+def test_site_link_easter_eggs_use_the_current_origin(browser, app_url):
+    with browser.new_page(locale="en-US") as page:
+        page.goto(app_url)
+        text = page.locator("#text")
+        message = page.locator("#content-delight")
+        for address in (app_url, f"{app_url}/?source=test", urlsplit(app_url).netloc):
+            text.fill(address)
+            expect(message).to_contain_text("QRception")
+
+        text.fill(f"{app_url}/health")
+        expect(message).to_contain_text("Still alive")
+        text.fill("http://127.0.0.1:1/")
+        expect(message).to_have_text("Developer mode detected.")
+        text.fill("https://example.com/")
+        expect(message).to_be_hidden()
+
+
 def test_theme_follows_system_and_remembers_manual_choice_in_cookie(browser, app_url):
     with browser.new_page(locale="fr-FR", color_scheme="dark", viewport={"width": 390, "height": 844}) as page:
         page.goto(app_url)

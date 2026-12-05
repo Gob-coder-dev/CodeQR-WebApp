@@ -1,7 +1,7 @@
 // Contextual easter eggs. Search "delight" to adjust these frontend-only rules.
 (function () {
   const app = window.QRApp || (window.QRApp = {});
-  const ownSiteHost = window.location.hostname;
+  const site = window.location;
   const resetBurstWindowMs = 10000;
 
   function createDelights({ elements, colorUtils, formOptions, i18n }) {
@@ -39,21 +39,20 @@
       return normalizedContent.includes("dqw4w9wgxcq");
     }
 
-    function isOwnSiteUrl(content) {
-      const url = parsePossibleUrl(content);
-      if (!url) {
+    function matchesSitePath(content, pathname) {
+      if (!content) {
         return false;
       }
 
-      const pathname = url.pathname.replace(/\/+$/, "") || "/";
-      return url.hostname === ownSiteHost && pathname === "/";
-    }
-
-    function isOwnHealthUrl(content) {
-      const normalizedContent = formOptions.normalizeText(content);
-      const url = parsePossibleUrl(content);
-      const pathname = url?.pathname.replace(/\/+$/, "") || "";
-      return normalizedContent === "/health" || (url?.hostname === ownSiteHost && pathname === "/health");
+      const hasScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(content);
+      const address = hasScheme || content.startsWith("/") ? content : `${site.protocol}//${content}`;
+      try {
+        const url = new URL(address, site.origin);
+        const path = url.pathname.replace(/\/+$/, "") || "/";
+        return url.origin === site.origin && path === pathname && !url.username && !url.password;
+      } catch {
+        return false;
+      }
     }
 
     function isLocalhostUrl(content) {
@@ -155,7 +154,7 @@
         target: "content",
         tone: "badge",
         messageKey: "delight.health",
-        when: ({ content }) => isOwnHealthUrl(content),
+        when: ({ content }) => matchesSitePath(content, "/health"),
       },
       {
         id: "qrception",
@@ -163,7 +162,7 @@
         target: "content",
         tone: "badge",
         messageKey: "delight.qrception",
-        when: ({ content }) => isOwnSiteUrl(content),
+        when: ({ content }) => matchesSitePath(content, "/"),
       },
       {
         id: "google-qr-search",
