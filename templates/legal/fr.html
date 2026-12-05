@@ -1,0 +1,35 @@
+{% extends 'legal.html' %}
+{% block heading %}Mentions légales et confidentialité{% endblock %}
+{% block description %}Identité de l’hébergeur, traitement des données et préférences du générateur de QR codes PixelLabo.{% endblock %}
+{% block navigation_label %}Navigation et langues{% endblock %}
+{% block back_label %}Retour au générateur{% endblock %}
+{% block content %}
+  <h2>Mentions légales</h2>
+  <p>Le générateur PixelLabo est édité à titre non professionnel. Conformément à l’article 1-1 II de la LCEN, l’éditeur a communiqué ses informations d’identification à l’hébergeur.</p>
+  <p>Le site est hébergé par o2switch, Chemin des Pardiaux, 63000 Clermont-Ferrand, France. Pour contacter l’hébergeur, consultez le <a href="https://www.o2switch.fr/support-hebergeur/">support o2switch</a>.</p>
+
+  <h2 id="confidentialite">Confidentialité</h2>
+  <h3>Génération d’un QR code</h3>
+  <p>Lorsque vous générez un QR code, le serveur reçoit le contenu du formulaire, les réglages et le logo éventuel. Le contenu peut inclure des coordonnées ou des identifiants Wi-Fi selon le type de QR choisi. Les éléments nécessaires au QR sont requis pour obtenir l’image. Le logo et les personnalisations sont facultatifs.</p>
+  <p>Ces données sont utilisées pour produire et vous remettre l’image demandée. L’application ne conserve pas le contenu, le logo transmis ou l’image après le traitement de la requête. Le QR exporté contient les informations que vous avez choisies et toute personne qui le lit peut y accéder.</p>
+
+  <h3>Journaux d’hébergement</h3>
+  <p>o2switch assure l’hébergement du site et le traitement technique des requêtes. Les journaux d’accès peuvent contenir votre adresse IP, la date, l’adresse demandée, le statut HTTP, le navigateur et la page d’origine si elle est transmise. Les journaux bruts ne sont pas archivés avec les réglages utilisés et sont supprimés après leur traitement par les outils de l’hébergeur.</p>
+  <p>La base légale de ces traitements est l’intérêt légitime de l’éditeur à fournir le générateur demandé et à assurer le fonctionnement et la sécurité du site, au sens de l’article 6, paragraphe 1, point f du RGPD.</p>
+
+  <h3>Préférences dans votre navigateur</h3>
+  <ul>
+    <li>Le cookie <code>qr_theme</code> mémorise le thème clair ou sombre que vous choisissez pendant un an.</li>
+    <li>Le stockage local <code>qr_language</code> mémorise la langue choisie jusqu’à l’effacement des données du site.</li>
+    <li>Les styles que vous enregistrez, avec leur logo si vous l’incluez, restent dans le navigateur jusqu’à leur suppression ou à l’effacement des données du site.</li>
+  </ul>
+  <p>Ces préférences servent uniquement à restaurer vos choix. Vous pouvez les effacer dans les paramètres de votre navigateur et supprimer les styles enregistrés directement dans le générateur.</p>
+
+  <h3>Responsable du traitement et exercice des droits</h3>
+  {% if privacy_controller %}<p>Le responsable du traitement est {{ privacy_controller }}.</p>{% endif %}
+  {% if privacy_email %}<p>Pour exercer vos droits ou poser une question, écrivez à <a href="mailto:{{ privacy_email }}">{{ privacy_email }}</a>.</p>{% endif %}
+  {% if not privacy_controller or not privacy_email %}
+    <p>Les informations d’identification et de contact pour les demandes de confidentialité restent à compléter.</p>
+  {% endif %}
+  <p>Dans les conditions prévues par le RGPD, vous pouvez demander l’accès à vos données, leur rectification, leur effacement ou la limitation du traitement, ou vous opposer à leur traitement. Vous pouvez également <a href="https://www.cnil.fr/fr/plaintes">adresser une réclamation à la CNIL</a>.</p>
+{% endblock %}

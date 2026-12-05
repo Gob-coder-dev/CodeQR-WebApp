@@ -31,6 +31,9 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     const button = document.querySelector("#theme-button");
+    if (!button) {
+      return;
+    }
 
     function currentTheme() {
       return root.dataset.theme || (preference.matches ? "dark" : "light");

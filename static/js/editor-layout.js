@@ -5,6 +5,7 @@
   function createEditorLayout({ elements, translate }) {
     const { form, preview, submitButton } = elements;
     const workspace = form.closest(".workspace");
+    const privacyNotice = form.querySelector(".form-privacy");
     const advanced = form.querySelector(".advanced-options");
     const technicalFields = advanced.querySelector(".option-section--format");
     const technicalLegend = technicalFields.querySelector("legend");
@@ -35,12 +36,13 @@
       technicalLegend.textContent = translate(legendKey);
 
       if (isDesktop) {
+        form.prepend(privacyNotice);
         exportOptions.querySelector(".export-fields").append(...exportFields, filename);
         resultControls.append(submitButton, previewActions);
       } else {
         formatGrid.prepend(...exportFields);
         preview.append(filename, previewActions);
-        form.append(submitButton);
+        form.append(privacyNotice, submitButton);
       }
       if (focused !== document.body && document.activeElement !== focused && focused.getClientRects().length) {
         focused.focus({ preventScroll: true });

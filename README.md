@@ -157,6 +157,12 @@ o2switch serves the app through Phusion Passenger. The Flask WSGI callable is `a
 
 [o2switch's Python deployment guide](https://faq.o2switch.fr/cpanel/logiciels/hebergement-python-multi-version/)
 
+## Legal notice and privacy
+
+The legal notice and privacy information are available at `/mentions-legales` with English and Spanish variants. The homepage links to the notice from the generator form and footer.
+
+Set `PRIVACY_CONTROLLER_NAME` and `PRIVACY_CONTACT_EMAIL` in the hosting environment to show the data controller's public identity and contact for privacy requests. Review the hosting-log description if archiving is enabled in cPanel. The notice describes the current default settings for raw access logs.
+
 ## Usage
 
 1. Choose a QR code type.

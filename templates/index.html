@@ -1,3 +1,8 @@
+{% macro legal_link(text, key, anchor=None) -%}
+  <a href="{{ url_for('legal_page', _anchor=anchor) }}" data-i18n="{{ key }}" data-legal-link
+    data-fr="{{ url_for('legal_page') }}" data-en="{{ url_for('legal_page', language='en') }}"
+    data-es="{{ url_for('legal_page', language='es') }}">{{ text }}</a>
+{%- endmacro %}
 <!doctype html>
 
 <html lang="fr">
@@ -15,62 +20,9 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   </head>
   <body>
-    <header class="language-switcher">
-      <button
-        id="theme-button"
-        class="theme-button"
-        type="button"
-        aria-label="Th&egrave;me sombre"
-        data-i18n-aria-label="theme.darkMode"
-        aria-pressed="false"
-        hidden
-      >
-        <svg class="theme-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M20.8 15.1a8.9 8.9 0 0 1-11.9-11.9 9 9 0 1 0 11.9 11.9Z"/>
-        </svg>
-        <svg class="theme-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-          <circle cx="12" cy="12" r="4"/>
-          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/>
-        </svg>
-      </button>
-      <button
-        id="language-button"
-        class="language-button"
-        type="button"
-        aria-expanded="false"
-        aria-controls="language-menu"
-        aria-label="Changer de langue"
-        data-i18n-aria-label="language.button"
-      >
-        <span id="language-button-flag" class="language-flag-slot" aria-hidden="true">
-          <span class="flag flag--fr"></span>
-        </span>
-        <span id="language-button-code">FR</span>
-      </button>
-      <div id="language-menu" class="language-menu" hidden>
-        <button type="button" data-language="fr">
-          <span class="language-flag-slot" aria-hidden="true">
-            <span class="flag flag--fr"></span>
-          </span>
-          <span>Fran&ccedil;ais</span>
-        </button>
-        <button type="button" data-language="en">
-          <span class="language-flag-slot language-flag-slot--pair" aria-hidden="true">
-            <span class="flag flag--gb"></span>
-            <span class="flag flag--us"></span>
-          </span>
-          <span>English</span>
-        </button>
-        <button type="button" data-language="es">
-          <span class="language-flag-slot" aria-hidden="true">
-            <span class="flag flag--es"></span>
-          </span>
-          <span>Espa&ntilde;ol</span>
-        </button>
-      </div>
-    </header>
+    {% include 'site_header.html' %}
 
-    <main class="layout">
+    <main class="layout home-layout">
       <section class="hero">
         <p class="eyebrow" data-i18n="hero.eyebrow">Convertisseur QR</p>
         <h1 data-i18n="hero.title">Cr&eacute;ez un QR code personnalis&eacute;.</h1>
@@ -505,6 +457,10 @@
 
           <ul id="readability-warnings" class="readability-warnings" aria-live="polite" hidden></ul>
 
+          <p class="hint form-privacy">
+            <span data-i18n="privacy.summary">Vos données sont envoyées au serveur pour générer le QR code.</span>
+            {{ legal_link('Confidentialité', 'privacy.link', 'confidentialite') }}
+          </p>
           <button id="submit-button" class="button" type="submit" form="qr-form">
             <span data-i18n="buttons.generate">G&eacute;n&eacute;rer un aper&ccedil;u</span>
           </button>
@@ -549,6 +505,10 @@
         </div>
       </section>
     </main>
+
+    <footer class="site-footer">
+      {{ legal_link('Mentions légales et confidentialité', 'legal.link') }}
+    </footer>
 
     <script src="{{ url_for('static', filename='js/language.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/i18n.js') }}" defer></script>

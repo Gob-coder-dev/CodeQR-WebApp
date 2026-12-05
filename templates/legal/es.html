@@ -1,0 +1,35 @@
+{% extends 'legal.html' %}
+{% block heading %}Aviso legal y privacidad{% endblock %}
+{% block description %}Datos del alojamiento, tratamiento de datos y preferencias del generador de códigos QR de PixelLabo.{% endblock %}
+{% block navigation_label %}Navegación e idiomas{% endblock %}
+{% block back_label %}Volver al generador{% endblock %}
+{% block content %}
+  <h2>Aviso legal</h2>
+  <p>El generador PixelLabo se publica a título no profesional. De conformidad con el artículo 1-1 II de la ley francesa para la confianza en la economía digital (LCEN), el editor ha comunicado sus datos de identificación al proveedor de alojamiento.</p>
+  <p>El sitio está alojado por o2switch, Chemin des Pardiaux, 63000 Clermont-Ferrand, Francia. Para contactar con el proveedor, consulta el <a href="https://www.o2switch.fr/support-hebergeur/">soporte de o2switch</a>.</p>
+
+  <h2 id="confidentialite">Privacidad</h2>
+  <h3>Generación del código QR</h3>
+  <p>Al generar un código QR, el servidor recibe el contenido del formulario, los ajustes y el logotipo opcional. Según el tipo elegido, el contenido puede incluir datos de contacto o credenciales de Wi-Fi. Los datos necesarios para crear el QR son obligatorios para obtener la imagen. El logotipo y la personalización son opcionales.</p>
+  <p>Estos datos se utilizan para generar y entregar la imagen solicitada. La aplicación no conserva el contenido, el logotipo enviado ni la imagen tras procesar la solicitud. El QR exportado contiene los datos que hayas elegido y cualquier persona que lo lea podrá acceder a ellos.</p>
+
+  <h3>Registros de alojamiento</h3>
+  <p>o2switch aloja el sitio y procesa las solicitudes técnicas. Los registros de acceso pueden incluir tu dirección IP, la fecha, la dirección solicitada, el estado HTTP, el navegador y la página de referencia, si se transmite. Con la configuración utilizada, los registros sin procesar no se archivan y se eliminan después de que las herramientas del proveedor los procesen.</p>
+  <p>La base jurídica de estos tratamientos es el interés legítimo del editor en proporcionar el generador solicitado y garantizar el funcionamiento y la seguridad del sitio, según el artículo 6, apartado 1, letra f del RGPD.</p>
+
+  <h3>Preferencias en tu navegador</h3>
+  <ul>
+    <li>La cookie <code>qr_theme</code> guarda tu elección de tema claro u oscuro durante un año.</li>
+    <li>La clave de almacenamiento local <code>qr_language</code> guarda el idioma elegido hasta que borres los datos del sitio.</li>
+    <li>Los estilos guardados, con su logotipo si decides incluirlo, permanecen en el navegador hasta que los elimines o borres los datos del sitio.</li>
+  </ul>
+  <p>Estas preferencias sirven únicamente para restaurar tus elecciones. Puedes borrarlas en los ajustes del navegador y eliminar los estilos guardados desde el generador.</p>
+
+  <h3>Responsable del tratamiento y derechos</h3>
+  {% if privacy_controller %}<p>El responsable del tratamiento es {{ privacy_controller }}.</p>{% endif %}
+  {% if privacy_email %}<p>Para ejercer tus derechos o hacer una consulta, escribe a <a href="mailto:{{ privacy_email }}">{{ privacy_email }}</a>.</p>{% endif %}
+  {% if not privacy_controller or not privacy_email %}
+    <p>Los datos de identificación y contacto para las solicitudes de privacidad están pendientes de completar.</p>
+  {% endif %}
+  <p>En las condiciones previstas por el RGPD, puedes solicitar el acceso, la rectificación, la supresión o la limitación del tratamiento de tus datos, u oponerte al tratamiento. También puedes <a href="https://www.cnil.fr/fr/plaintes">presentar una reclamación ante la CNIL</a>, la autoridad francesa de protección de datos.</p>
+{% endblock %}

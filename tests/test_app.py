@@ -68,6 +68,36 @@ def test_index_page_renders():
     assert b"flag--gb" in response.data
     assert b"flag--us" in response.data
     assert b"flag--es" in response.data
+    assert b'href="/mentions-legales#confidentialite"' in response.data
+    assert b'href="/mentions-legales"' in response.data
+
+
+@pytest.mark.parametrize("language, path, title", [
+    ("fr", "/mentions-legales", "Mentions légales et confidentialité"),
+    ("en", "/mentions-legales/en", "Legal notice and privacy"),
+    ("es", "/mentions-legales/es", "Aviso legal y privacidad"),
+])
+def test_legal_notice_has_localized_metadata_and_privacy_information(language, path, title):
+    response = create_app().test_client().get(path)
+
+    assert response.status_code == 200
+    assert f'<html lang="{language}">' in response.text
+    assert f'<title>{title} | PixelLabo</title>' in response.text
+    assert f'rel="canonical" href="https://www.qrcode.pixellabo.fr{path}"' in response.text
+    assert 'id="confidentialite"' in response.text
+    assert '<code>qr_theme</code>' in response.text
+    assert '<code>qr_language</code>' in response.text
+    assert 'Chemin des Pardiaux' in response.text
+
+
+def test_legal_notice_renders_configured_privacy_contact(monkeypatch):
+    monkeypatch.setenv("PRIVACY_CONTROLLER_NAME", "Example & Co")
+    monkeypatch.setenv("PRIVACY_CONTACT_EMAIL", "privacy@example.org")
+    response = create_app().test_client().get("/mentions-legales")
+
+    assert "Example &amp; Co" in response.text
+    assert 'href="mailto:privacy@example.org"' in response.text
+    assert "restent à compléter" not in response.text
 
 
 def test_qr_code_endpoint_returns_png_download():

@@ -87,6 +87,52 @@ def test_in_flight_preview_is_discarded_on_edit(browser, app_url):
         expect(page.locator("#preview")).to_be_visible()
 
 
+def test_privacy_notice_is_linked_in_the_interface_language(browser, app_url):
+    with browser.new_page(locale="es-ES", color_scheme="light", viewport={"width": 1440, "height": 900}) as page:
+        errors = []
+        page.on("pageerror", lambda error: errors.append(error))
+        page.goto(app_url)
+        disclosure = page.locator("#qr-form > .form-privacy:first-child")
+        expect(disclosure.get_by_role("link")).to_have_attribute("href", "/mentions-legales/es#confidentialite")
+        page.set_viewport_size({"width": 320, "height": 640})
+        expect(page.locator("#qr-form .form-privacy")).to_be_visible()
+        page.locator("#qr-form .form-privacy a").click()
+        expect(page.get_by_role("heading", name="Aviso legal y privacidad")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth") == 320
+        article = page.locator(".legal-page")
+        mobile_width = article.bounding_box()["width"]
+        previous_sizes = None
+        for width in (320, 1024, 1440, 1920):
+            page.set_viewport_size({"width": width, "height": 900})
+            assert page.evaluate("document.documentElement.scrollWidth") == width
+            font_sizes = article.evaluate("""element => ['p', 'h2', 'h3'].map(
+                selector => parseFloat(getComputedStyle(element.querySelector(selector)).fontSize)
+            )""")
+            if previous_sizes:
+                assert all(size - previous >= 1 for size, previous in zip(font_sizes, previous_sizes))
+            previous_sizes = font_sizes
+        assert article.bounding_box()["width"] > 1000 > mobile_width
+        theme = page.locator("#theme-button")
+        expect(theme).to_have_attribute("aria-pressed", "false")
+        theme.click()
+        expect(theme).to_have_attribute("aria-pressed", "true")
+        languages = page.locator("#language-button")
+        expect(languages).to_have_text("ES")
+        languages.press("Enter")
+        page.keyboard.press("Tab")
+        page.keyboard.press("Escape")
+        expect(languages).to_be_focused()
+        languages.click()
+        page.locator("#language-menu").get_by_role("link", name="Français", exact=True).click()
+        expect(page).to_have_title("Mentions légales et confidentialité | PixelLabo")
+        expect(languages).to_have_text("FR")
+        expect(theme).to_have_attribute("aria-pressed", "true")
+        page.get_by_role("link", name="Retour au générateur").click()
+        expect(languages).to_have_text("FR")
+        expect(theme).to_have_attribute("aria-pressed", "true")
+        assert not errors
+
+
 def test_native_form_posts_without_adding_input_to_url(browser, app_url):
     with browser.new_page(java_script_enabled=False, accept_downloads=True) as page:
         page.goto(app_url)

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="{{ legal_language }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>{{ self.heading() }} | PixelLabo</title>
+    <meta name="description" content="{{ self.description() }}">
+    <link rel="canonical" href="{{ public_site_origin }}{{ url_for('legal_page', language=legal_language) }}">
+    {% for language in legal_languages %}
+      <link rel="alternate" hreflang="{{ language }}" href="{{ public_site_origin }}{{ url_for('legal_page', language=language) }}">
+    {% endfor %}
+    <link rel="alternate" hreflang="x-default" href="{{ public_site_origin }}{{ url_for('legal_page') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icon.png') }}" type="image/png" sizes="64x64">
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  </head>
+  <body data-server-localized>
+    {% include 'site_header.html' %}
+    <main class="layout legal-layout">
+      <nav class="legal-navigation" aria-label="{{ self.navigation_label() }}">
+        <a href="{{ url_for('index') }}">{% block back_label %}{% endblock %}</a>
+      </nav>
+      <article class="panel legal-page">
+        <div class="legal-content">
+          <h1>{% block heading %}{% endblock %}</h1>
+          {% block content %}{% endblock %}
+        </div>
+      </article>
+    </main>
+    <script src="{{ url_for('static', filename='js/language.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/i18n.js') }}" defer></script>
+  </body>
+</html>

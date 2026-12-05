@@ -8,6 +8,9 @@
   const qrTranslations = {
     fr: {
       "meta.title": "G\u00e9n\u00e9rateur de QR code personnalis\u00e9 | PixelLabo",
+      "legal.link": "Mentions légales et confidentialité",
+      "privacy.summary": "Vos données sont envoyées au serveur pour générer le QR code.",
+      "privacy.link": "Confidentialité",
       "meta.description": "Cr\u00e9ez des QR codes PNG ou SVG pour liens, Wi-Fi, email, t\u00e9l\u00e9phone, SMS, contact et localisation, avec couleurs, formes, logo, correction d'erreur et marge personnalisables.",
       "language.button": "Changer de langue",
       "theme.darkMode": "Th\u00e8me sombre",
@@ -186,6 +189,9 @@
     },
     en: {
       "meta.title": "Custom QR Code Generator | PixelLabo",
+      "legal.link": "Legal notice and privacy",
+      "privacy.summary": "Your data is sent to the server to generate the QR code.",
+      "privacy.link": "Privacy",
       "meta.description": "Create PNG or SVG QR codes for links, Wi-Fi, email, phone, SMS, contacts, and locations with customizable colors, shapes, logo, error correction, and margin.",
       "language.button": "Change language",
       "theme.darkMode": "Dark theme",
@@ -364,6 +370,9 @@
     },
     es: {
       "meta.title": "Generador de c\u00f3digos QR personalizados | PixelLabo",
+      "legal.link": "Aviso legal y privacidad",
+      "privacy.summary": "Tus datos se envían al servidor para generar el código QR.",
+      "privacy.link": "Privacidad",
       "meta.description": "Crea c\u00f3digos QR PNG o SVG para enlaces, Wi-Fi, email, tel\u00e9fono, SMS, contactos y ubicaciones, con colores, formas, logo, correcci\u00f3n de errores y margen personalizables.",
       "language.button": "Cambiar idioma",
       "theme.darkMode": "Tema oscuro",

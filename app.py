@@ -21,6 +21,8 @@ from qr_code.service import QRCodeRequestError, build_download_name, generate_qr
 MAX_REQUEST_BYTES = 3 * 1024 * 1024
 DEFAULT_CONCURRENT_RENDERS = 2
 GOOGLE_VERIFICATION_FILE = "google79a75c563a2fb2c4.html"
+PUBLIC_SITE_ORIGIN = "https://www.qrcode.pixellabo.fr"
+LEGAL_LANGUAGES = ("fr", "en", "es")
 
 
 def get_runtime_root() -> Path:
@@ -40,12 +42,28 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
         template_folder=str(runtime_root / "templates"),
         static_folder=str(runtime_root / "static"),
     )
-    app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
+    app.config.from_mapping(
+        MAX_CONTENT_LENGTH=MAX_REQUEST_BYTES,
+        PRIVACY_CONTROLLER_NAME=os.environ.get("PRIVACY_CONTROLLER_NAME", "").strip(),
+        PRIVACY_CONTACT_EMAIL=os.environ.get("PRIVACY_CONTACT_EMAIL", "").strip(),
+    )
     render_slots = BoundedSemaphore(max_concurrent_renders)
 
     @app.get("/")
     def index() -> str:
         return render_template("index.html")
+
+    @app.get("/mentions-legales", defaults={"language": "fr"})
+    @app.get("/mentions-legales/<any(en,es):language>")
+    def legal_page(language: str) -> str:
+        return render_template(
+            f"legal/{language}.html",
+            legal_language=language,
+            legal_languages=LEGAL_LANGUAGES,
+            public_site_origin=PUBLIC_SITE_ORIGIN,
+            privacy_controller=app.config["PRIVACY_CONTROLLER_NAME"],
+            privacy_email=app.config["PRIVACY_CONTACT_EMAIL"],
+        )
 
     @app.get(f"/{GOOGLE_VERIFICATION_FILE}")
     def google_verification():

@@ -3,12 +3,17 @@
   const app = window.QRApp || (window.QRApp = {});
   const languageStorageKey = "qr_language";
 
-  function createI18n({ languageConfig, elements }) {
+  function createI18n({ languageConfig, elements = {}, serverLocalized = false }) {
     if (!languageConfig) {
       throw new Error("Missing language configuration. Load language.js before i18n.js.");
     }
 
     const { supportedLanguages, translations } = languageConfig;
+    const languageButton = document.querySelector("#language-button");
+    const languageButtonFlag = document.querySelector("#language-button-flag");
+    const languageButtonCode = document.querySelector("#language-button-code");
+    const languageMenu = document.querySelector("#language-menu");
+    const languageChoices = languageMenu.querySelectorAll("[data-language]");
     const applyCallbacks = [];
     let currentLanguage = "en";
     let lastStatus = null;
@@ -61,11 +66,12 @@
 
     function updateLanguageControls() {
       const language = supportedLanguages[currentLanguage];
-      renderFlags(elements.languageButtonFlag, language.flags);
-      elements.languageButtonCode.textContent = language.code;
+      renderFlags(languageButtonFlag, language.flags);
+      languageButtonCode.textContent = language.code;
 
-      elements.languageMenuButtons.forEach((button) => {
-        button.setAttribute("aria-current", String(button.dataset.language === currentLanguage));
+      languageChoices.forEach((choice) => {
+        const selected = choice.dataset.language === currentLanguage;
+        choice.setAttribute("aria-current", selected ? (serverLocalized ? "page" : "true") : "false");
       });
     }
 
@@ -81,11 +87,13 @@
     }
 
     function applyTranslations() {
-      document.documentElement.lang = currentLanguage;
-      document.title = translate("meta.title");
-      document
-        .querySelector('meta[name="description"]')
-        ?.setAttribute("content", translate("meta.description"));
+      if (!serverLocalized) {
+        document.documentElement.lang = currentLanguage;
+        document.title = translate("meta.title");
+        document
+          .querySelector('meta[name="description"]')
+          ?.setAttribute("content", translate("meta.description"));
+      }
 
       document.querySelectorAll("[data-i18n]").forEach((element) => {
         element.textContent = translate(element.dataset.i18n);
@@ -99,12 +107,15 @@
       document.querySelectorAll("[data-i18n-alt]").forEach((element) => {
         element.setAttribute("alt", translate(element.dataset.i18nAlt));
       });
+      document.querySelectorAll("[data-legal-link]").forEach((link) => {
+        link.setAttribute("href", `${link.dataset[currentLanguage]}${link.hash}`);
+      });
 
       updateLanguageControls();
       if (lastStatus) {
         elements.statusBox.textContent = resolveMessage(lastStatus.message, lastStatus.params);
       }
-      if (!elements.resetDelight.hidden) {
+      if (elements.resetDelight?.hidden === false) {
         elements.resetDelight.textContent = translate("delight.reset");
       }
       applyCallbacks.forEach((callback) => callback());
@@ -121,8 +132,8 @@
     }
 
     function setLanguageMenuOpen(isOpen) {
-      elements.languageMenu.hidden = !isOpen;
-      elements.languageButton.setAttribute("aria-expanded", String(isOpen));
+      languageMenu.hidden = !isOpen;
+      languageButton.setAttribute("aria-expanded", String(isOpen));
     }
 
     function setStatus(message, type = "info", params = {}) {
@@ -132,29 +143,35 @@
     }
 
     function bindEvents() {
-      elements.languageButton.addEventListener("click", () => {
-        setLanguageMenuOpen(elements.languageMenu.hidden);
+      languageButton.hidden = false;
+      languageButton.addEventListener("click", () => {
+        setLanguageMenuOpen(languageMenu.hidden);
       });
-      elements.languageMenuButtons.forEach((button) => {
-        button.addEventListener("click", () => {
-          setLanguage(button.dataset.language);
+      languageChoices.forEach((choice) => {
+        choice.addEventListener("click", () => {
+          const language = choice.dataset.language;
+          if (serverLocalized) {
+            storeLanguage(language);
+            return;
+          }
+          setLanguage(language);
           setLanguageMenuOpen(false);
-          elements.languageButton.focus();
+          languageButton.focus();
         });
       });
       document.addEventListener("click", (event) => {
-        if (elements.languageButton.contains(event.target) || elements.languageMenu.contains(event.target)) {
+        if (languageButton.contains(event.target) || languageMenu.contains(event.target)) {
           return;
         }
 
         setLanguageMenuOpen(false);
       });
       document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && !elements.languageMenu.hidden) {
-          const focusWasInMenu = elements.languageMenu.contains(document.activeElement);
+        if (event.key === "Escape" && !languageMenu.hidden) {
+          const focusWasInMenu = languageMenu.contains(document.activeElement);
           setLanguageMenuOpen(false);
           if (focusWasInMenu) {
-            elements.languageButton.focus();
+            languageButton.focus();
           }
         }
       });
@@ -165,7 +182,7 @@
     }
 
     function init() {
-      currentLanguage = chooseInitialLanguage();
+      currentLanguage = serverLocalized ? document.documentElement.lang : chooseInitialLanguage();
       applyTranslations();
     }
 
@@ -183,4 +200,9 @@
   }
 
   app.createI18n = createI18n;
+  if (document.body.hasAttribute("data-server-localized")) {
+    const i18n = createI18n({ languageConfig: window.qrLanguageConfig, serverLocalized: true });
+    i18n.bindEvents();
+    i18n.init();
+  }
 }());

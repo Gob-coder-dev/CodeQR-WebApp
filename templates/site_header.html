@@ -1,0 +1,63 @@
+{% macro language_flags(language, element_id=None) -%}
+  <span{% if element_id %} id="{{ element_id }}"{% endif %} class="language-flag-slot{% if language == 'en' %} language-flag-slot--pair{% endif %}" aria-hidden="true">
+    {% for flag in (('gb', 'us') if language == 'en' else (language,)) %}
+      <span class="flag flag--{{ flag }}"></span>
+    {% endfor %}
+  </span>
+{%- endmacro %}
+{% set selected_language = legal_language|default('fr') %}
+{% set languages = [('fr', 'Français'), ('en', 'English'), ('es', 'Español')] %}
+<header class="language-switcher">
+  <button
+    id="theme-button"
+    class="theme-button"
+    type="button"
+    aria-label="Thème sombre"
+    data-i18n-aria-label="theme.darkMode"
+    aria-pressed="false"
+    hidden
+  >
+    <svg class="theme-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20.8 15.1a8.9 8.9 0 0 1-11.9-11.9 9 9 0 1 0 11.9 11.9Z"/>
+    </svg>
+    <svg class="theme-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/>
+    </svg>
+  </button>
+  <button
+    id="language-button"
+    class="language-button"
+    type="button"
+    aria-expanded="false"
+    aria-controls="language-menu"
+    aria-label="Changer de langue"
+    data-i18n-aria-label="language.button"
+    hidden
+  >
+    {{ language_flags(selected_language, 'language-button-flag') }}
+    <span id="language-button-code">{{ selected_language|upper }}</span>
+  </button>
+  <div id="language-menu" class="language-menu" hidden>
+    {% for language, name in languages %}
+      {% if legal_language is defined %}
+        <a lang="{{ language }}" hreflang="{{ language }}" href="{{ url_for('legal_page', language=language) }}" data-language="{{ language }}"{% if language == selected_language %} aria-current="page"{% endif %}>
+          {{ language_flags(language) }}<span>{{ name }}</span>
+        </a>
+      {% else %}
+        <button type="button" data-language="{{ language }}">
+          {{ language_flags(language) }}<span lang="{{ language }}">{{ name }}</span>
+        </button>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% if legal_language is defined %}
+    <noscript>
+      <ul class="legal-languages">
+        {% for language, name in languages %}
+          <li><a lang="{{ language }}" hreflang="{{ language }}" href="{{ url_for('legal_page', language=language) }}"{% if language == selected_language %} aria-current="page"{% endif %}>{{ name }}</a></li>
+        {% endfor %}
+      </ul>
+    </noscript>
+  {% endif %}
+</header>
