@@ -3,46 +3,49 @@
     data-fr="{{ url_for('legal_page') }}" data-en="{{ url_for('legal_page', language='en') }}"
     data-es="{{ url_for('legal_page', language='es') }}">{{ text }}</a>
 {%- endmacro %}
-{% macro shape_picker(id, name, key, title, choices, extras) -%}
-  {% set options = namespace(items=choices) %}
-  {% for value in extras %}
-    {% set options.items = options.items + [(value, 'module.' ~ value, decorative_shapes[value][0])] %}
-  {% endfor %}
-  <fieldset id="{{ id }}" class="shape-picker">
+{% macro shape_current(choice, after_grid=False) -%}
+  <p class="shape-current{% if after_grid %} shape-current--after-grid{% endif %}"
+    data-i18n="{{ choice[1] }}" aria-hidden="true"{% if after_grid %} hidden{% endif %}>{{ choice[2] }}</p>
+{%- endmacro %}
+{% macro shape_picker(id, name, key, title, choices, text_first=False) -%}
+  <fieldset id="{{ id }}" class="shape-picker"{% if name == 'module_style' %} data-module-aliases='{{ module_aliases | tojson }}'{% endif %}>
     <legend data-i18n="{{ key }}">{{ title }}</legend>
+    {% if text_first %}
+      {% set value, label_key, label = choices[0] %}
+      <label class="shape-choice shape-choice--text">
+        <input type="radio" name="{{ name }}" value="{{ value }}" checked>
+        <span class="shape-label" data-i18n="{{ label_key }}">{{ label }}</span>
+      </label>
+    {% else %}
+      {{ shape_current(choices[0]) }}
+    {% endif %}
     <div class="shape-choices">
-      {% for value, label_key, label in options.items %}
-        <label class="shape-choice">
-          <input type="radio" name="{{ name }}" value="{{ value }}"{% if loop.first %} checked{% endif %}>
-          {% if value in decorative_shapes %}
-            {% set points -%}
-              {% for x, y in decorative_shapes[value][1] %}{{ x }},{{ y }} {% endfor %}
-            {%- endset %}
-            {% if name == 'module_style' %}
-              <svg class="shape-illustration" viewBox="0 0 300 300" fill="currentColor" aria-hidden="true">
-                {% for cell in '111101011' %}
-                  {% if cell == '1' %}
-                    <polygon points="{{ points }}" transform="translate({{ (loop.index0 % 3) * 100 }} {{ (loop.index0 // 3) * 100 }})"/>
-                  {% endif %}
-                {% endfor %}
-              </svg>
-            {% else %}
-              <svg class="shape-illustration" viewBox="0 0 700 700" fill="currentColor" aria-hidden="true">
-                <path d="M0 0H700V700H0Z M100 100H600V600H100Z" fill-rule="evenodd"/>
-                <polygon points="{{ points }}" transform="translate(200 200) scale(3)"/>
-              </svg>
-            {% endif %}
-          {% elif name == 'module_style' %}
-            <span class="module-sample module-sample--{{ value }}" aria-hidden="true">
-              {% for cell in '111101011' %}<span{% if cell == '1' %} class="sample-module"{% endif %}></span>{% endfor %}
-            </span>
-          {% else %}
-            <span class="eye-sample eye-sample--{{ value }}" aria-hidden="true"></span>
+      {% for value, label_key, label in (choices[1:] if text_first else choices) %}
+        <label class="shape-choice" data-i18n-title="{{ label_key }}" title="{{ label }}">
+          <input type="radio" name="{{ name }}" value="{{ value }}"{% if loop.first and not text_first %} checked{% endif %}>
+          {% if name == 'module_style' %}
+            <svg class="shape-illustration" viewBox="0 0 300 300" fill="currentColor" aria-hidden="true">
+              {{ module_samples[value] }}
+            </svg>
+          {% elif name == 'eye_style' %}
+            <svg class="shape-illustration" viewBox="0 0 700 700" fill="currentColor" aria-hidden="true">
+              <path d="{{ finder_samples[value] }}" fill-rule="evenodd"/>
+            </svg>
+          {% elif name == 'eye_center' %}
+            <svg class="shape-illustration" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
+              {% if value in center_supports %}
+                <path d="{{ center_supports[value] }}" fill-opacity="{{ center_support_opacity }}"/>
+              {% endif %}
+              <path d="{{ center_samples[value] }}" fill-rule="evenodd"/>
+            </svg>
           {% endif %}
           <span class="shape-label" data-i18n="{{ label_key }}">{{ label }}</span>
         </label>
       {% endfor %}
     </div>
+    {% if text_first %}
+      {{ shape_current(choices[0], after_grid=True) }}
+    {% endif %}
   </fieldset>
 {%- endmacro %}
 <!doctype html>
@@ -396,20 +399,9 @@
 
               <fieldset class="option-section option-section--shapes">
                 <legend data-i18n="shapes.legend">Formes</legend>
-                {{ shape_picker('module-style', 'module_style', 'shapes.modules', 'Forme des modules', [
-                  ('square', 'module.square', 'Classique'),
-                  ('rounded', 'module.rounded', 'Arrondi'),
-                  ('circle', 'module.circle', 'Points'),
-                  ('gapped', 'module.gapped', 'Espacé'),
-                  ('vertical', 'module.vertical', 'Barres verticales'),
-                  ('horizontal', 'module.horizontal', 'Barres horizontales')
-                ], decorative_shapes) }}
-                {{ shape_picker('eye-style', 'eye_style', 'shapes.eyes', 'Style des yeux', [
-                  ('square', 'module.square', 'Classique'),
-                  ('rounded', 'module.rounded', 'Arrondi'),
-                  ('circle', 'shapes.circularEyes', 'Ronds'),
-                  ('match', 'module.match', 'Identique aux modules si compatible')
-                ], decorative_eyes) }}
+                {{ shape_picker('module-style', 'module_style', 'shapes.modules', 'Forme des modules', module_choices) }}
+                {{ shape_picker('eye-style', 'eye_style', 'shapes.outline', 'Contour des yeux', outline_choices, text_first=True) }}
+                {{ shape_picker('eye-center', 'eye_center', 'shapes.center', 'Centre des yeux', center_choices, text_first=True) }}
               </fieldset>
 
               <fieldset class="option-section option-section--logo">
@@ -491,7 +483,10 @@
         </form>
 
         <div class="result">
-          <h2 class="preview-title" data-i18n="preview.title">Aper&ccedil;u</h2>
+          <div class="preview-heading">
+            <h2 class="preview-title" data-i18n="preview.title">Aper&ccedil;u</h2>
+            <span id="preview-outdated" class="preview-outdated" data-i18n="preview.outdated" hidden>Aper&ccedil;u &agrave; actualiser</span>
+          </div>
           <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true" data-i18n="status.initial">
             Pr&ecirc;t &agrave; g&eacute;n&eacute;rer.
           </div>

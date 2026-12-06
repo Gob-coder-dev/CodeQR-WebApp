@@ -22,8 +22,8 @@ from qrcode.image.styles.moduledrawers.pil import (
     SquareModuleDrawer,
     VerticalBarsDrawer,
 )
-from qrcode.image.styledpil import StyledPilImage
 
+from qr_code.module_patterns import MODULE_PATTERNS, pattern_tiles
 from qr_code.options import (
     DEFAULT_LOGO_SIZE_RATIO,
     DEFAULT_MODULE_STYLE,
@@ -36,7 +36,11 @@ from qr_code.options import (
     resolve_eye_style,
     resolve_module_style,
 )
-from qr_code.shapes import DECORATIVE_EYES, DECORATIVE_SHAPES, PolygonModuleDrawer, polygon_points, shape_mask
+from qr_code.shapes import (
+    CONNECTED_SHAPES, DECORATIVE_EYES, DECORATIVE_SHAPES, FINDER_SHAPES,
+    ConnectedModuleDrawer, PolygonModuleDrawer, connected_contour, contour_path,
+    finder_layers, polygon_points, positioned, shape_mask,
+)
 
 
 MODULE_DRAWERS = {
@@ -47,6 +51,8 @@ MODULE_DRAWERS = {
     "vertical": lambda: VerticalBarsDrawer(horizontal_shrink=0.82),
     "horizontal": lambda: HorizontalBarsDrawer(vertical_shrink=0.82),
     **{style: partial(PolygonModuleDrawer, style) for style in DECORATIVE_SHAPES},
+    **{style: partial(ConnectedModuleDrawer, style) for style in CONNECTED_SHAPES},
+    **{style: SquareModuleDrawer for style in MODULE_PATTERNS},
 }
 
 EYE_DRAWERS = {
@@ -54,6 +60,7 @@ EYE_DRAWERS = {
     "rounded": lambda: RoundedModuleDrawer(radius_ratio=0.85),
     "circle": CircleModuleDrawer,
     **{style: SquareModuleDrawer for style in DECORATIVE_EYES},
+    **{style: SquareModuleDrawer for style in FINDER_SHAPES},
 }
 
 SVG_GAPPED_RATIO = 0.82
@@ -138,20 +145,6 @@ def function_modules(version: int) -> tuple[tuple[bool, ...], ...]:
     if version >= 7:
         blank.setup_type_number(test=True)
     return tuple(tuple(cell is not None for cell in row) for row in blank.modules)
-
-
-class ProtectedStyledPilImage(StyledPilImage):
-    def __init__(self, *args, protected, **kwargs):
-        self.protected = protected
-        super().__init__(*args, **kwargs)
-        self.draw = ImageDraw.Draw(self._img)
-
-    def drawrect_context(self, row, col, qr):
-        if self.protected and self.protected[row][col] and not is_eye_module(row, col, qr.modules_count):
-            if qr.modules[row][col]:
-                self.draw.rectangle(self.pixel_box(row, col), fill=self.paint_color)
-        else:
-            super().drawrect_context(row, col, qr)
 
 
 def colorize_qr(
@@ -398,6 +391,47 @@ def svg_eye_cores(matrix: qrcode.QRCode, style: str, fill: str) -> str:
                    for left, top in finder_origins(matrix))
 
 
+def draw_custom_finders(image: Image.Image, matrix: qrcode.QRCode, style: str, center=None) -> None:
+    scale = 4
+    step = matrix.box_size * scale
+    mask = Image.new("L", (7 * step, 7 * step), 255)
+    draw = ImageDraw.Draw(mask)
+    for inset, span, points, opacity in finder_layers(style, center):
+        draw.polygon(
+            positioned(points, inset * step, inset * step, span * step - 1),
+            fill=round(255 * (1 - opacity)),
+        )
+    tile = mask.resize((7 * matrix.box_size,) * 2, Image.Resampling.LANCZOS)
+    for index, origin in enumerate(finder_origins(matrix)):
+        if style == "sculpted" and index:
+            axis = Image.Transpose.FLIP_LEFT_RIGHT if index == 1 else Image.Transpose.FLIP_TOP_BOTTOM
+            image.paste(tile.transpose(axis), origin)
+        else:
+            image.paste(tile, origin)
+
+
+def svg_custom_finders(matrix: qrcode.QRCode, style: str, fill: str, center=None) -> str:
+    shapes = []
+    module = matrix.box_size
+    size = module * 7
+    layers = tuple(finder_layers(style, center))
+    for index, (x, y) in enumerate(finder_origins(matrix)):
+        transform = ""
+        if style == "sculpted" and index == 1:
+            transform = f' transform="translate({2 * x + size} 0) scale(-1 1)"'
+        if style == "sculpted" and index == 2:
+            transform = f' transform="translate(0 {2 * y + size}) scale(1 -1)"'
+        finder_paths = []
+        for inset, span, points, opacity in layers:
+            path = contour_path(points, x + inset * module, y + inset * module, span * module)
+            if 0 < opacity < 1:
+                shapes.append(f'<path d="{path}" fill="{fill}" fill-opacity="{opacity}"{transform}/>')
+            else:
+                finder_paths.append(path)
+        shapes.append(f'<path d="{"".join(finder_paths)}" fill="{fill}" fill-rule="evenodd"{transform}/>')
+    return "".join(shapes)
+
+
 def svg_gradient_defs(
     color_mode: str,
     foreground: tuple[int, int, int],
@@ -466,6 +500,64 @@ def svg_square_gradient(start_color: str, end_color: str, image_size: int | None
 
 def module_position(row: int, col: int, border: int, box_size: int) -> tuple[int, int]:
     return (col + border) * box_size, (row + border) * box_size
+
+
+def artistic_module_tiles(matrix, style, logo_box):
+    protected = function_modules(matrix.version)
+    # Style dark function cells like data, while keeping light function cells and the finders clear.
+    reserved = tuple(
+        tuple(cell and (not matrix.modules[row][col] or is_eye_module(row, col, matrix.modules_count))
+              for col, cell in enumerate(cells))
+        for row, cells in enumerate(protected)
+    )
+    if logo_box is not None:
+        # Reserve entire logo cells, including white ones that could receive a curved join.
+        left, top, right, bottom = logo_box
+        step, border = matrix.box_size, matrix.border
+        columns = range(left // step - border, (right - 1) // step - border + 1)
+        rows = range(top // step - border, (bottom - 1) // step - border + 1)
+        reserved = tuple(
+            tuple(cell or (row in rows and col in columns) for col, cell in enumerate(cells))
+            for row, cells in enumerate(reserved)
+        )
+    yield from pattern_tiles(style, matrix.modules, reserved)
+
+
+def draw_module_tiles(image, matrix, tiles):
+    box_size = matrix.box_size
+    size = 4 * box_size
+    masks = {}
+    for row, col, parts in tiles:
+        if parts not in masks:
+            mask = Image.new("L", (size, size), 255)
+            draw = ImageDraw.Draw(mask)
+            for points in parts:
+                draw.polygon(positioned(points, size=size - 1), fill=0)
+            masks[parts] = mask.resize((box_size, box_size), Image.Resampling.LANCZOS)
+        image.paste(masks[parts], module_position(row, col, matrix.border, box_size))
+
+
+def relative_polygon_path(points, size):
+    # Store cell-sized offsets so dense exports don't repeat long absolute coordinates.
+    vertices = [(round(x * size), round(y * size)) for x, y in points]
+    deltas = [
+        f"{trim_number((x - previous_x) / 100)},{trim_number((y - previous_y) / 100)}"
+        for (previous_x, previous_y), (x, y) in zip(vertices, vertices[1:])
+    ]
+    x, y = vertices[0]
+    return f"m{trim_number(x / 100)},{trim_number(y / 100)}l{' '.join(deltas)}z"
+
+
+def svg_module_tiles(matrix, tiles, fill):
+    paths = []
+    tile_paths = {}
+    size = matrix.box_size
+    for row, col, parts in tiles:
+        if parts not in tile_paths:
+            tile_paths[parts] = [relative_polygon_path(points, size) for points in parts]
+        x, y = module_position(row, col, matrix.border, size)
+        paths.extend(f"M{x},{y}{path}" for path in tile_paths[parts])
+    return svg_path_element(paths, fill)
 
 
 def is_styled_module(
@@ -713,6 +805,21 @@ def svg_unit_modules(
     return shapes
 
 
+def svg_connected_modules(style_grid, border, box_size, fill):
+    paths = []
+    for row, module_row in enumerate(style_grid):
+        for col, style in enumerate(module_row):
+            if style not in CONNECTED_SHAPES:
+                continue
+            neighbors = [
+                0 <= r < len(style_grid) and 0 <= c < len(module_row) and style_grid[r][c] is not None
+                for r, c in ((row - 1, col), (row, col + 1), (row + 1, col), (row, col - 1))
+            ]
+            x, y = module_position(row, col, border, box_size)
+            paths.append(contour_path(connected_contour(style, *neighbors), x, y, box_size))
+    return svg_path_element(paths, fill)
+
+
 def svg_shapes_from_grid(
     style_grid: list[list[str | None]],
     border: int,
@@ -724,6 +831,7 @@ def svg_shapes_from_grid(
         *svg_rounded_modules(style_grid, border, box_size, fill),
         *svg_vertical_runs(style_grid, border, box_size, fill),
         *svg_horizontal_runs(style_grid, border, box_size, fill),
+        *svg_connected_modules(style_grid, border, box_size, fill),
         *svg_unit_modules(style_grid, border, box_size, fill),
     ]
 

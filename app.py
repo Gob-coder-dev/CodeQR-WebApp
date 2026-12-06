@@ -13,17 +13,44 @@ if __name__ == "__main__":
     ensure_project_interpreter()
 
 from flask import Flask, jsonify, render_template, request, send_file, send_from_directory
+from markupsafe import Markup
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from qr_code.module_patterns import MODULE_PATTERNS, pattern_sample_path
+from qr_code.options import MODULE_STYLE_ALIASES
 from qr_code.payload import build_qr_payload
+from qr_code.rendering import svg_shapes_from_grid
 from qr_code.service import QRCodeRequestError, build_download_name, generate_qr_file
-from qr_code.shapes import DECORATIVE_EYES, DECORATIVE_SHAPES
+from qr_code.shape_catalog import CENTER_CHOICES, MODULE_CHOICES, OUTLINE_CHOICES
+from qr_code.shapes import (
+    CENTER_SUPPORT_OPACITY, CENTER_SUPPORTS, CENTER_SHAPES, FINDER_SHAPES,
+    contour_path, finder_outline_sample_path,
+)
 
 MAX_REQUEST_BYTES = 3 * 1024 * 1024
 DEFAULT_CONCURRENT_RENDERS = 2
 GOOGLE_VERIFICATION_FILE = "google79a75c563a2fb2c4.html"
 PUBLIC_SITE_ORIGIN = "https://www.qrcode.pixellabo.fr"
 LEGAL_LANGUAGES = ("fr", "en", "es")
+MODULE_SAMPLE_ROWS = ("111", "101", "011")
+LINKED_SAMPLE_ROWS = ("1101", "1110", "0010", "1011")
+DETAILED_MODULE_SAMPLES = {"rounded_clusters", "faceted", "ribbon", "ellipse"}
+
+
+def module_sample(style):
+    if style in MODULE_PATTERNS:
+        rows = LINKED_SAMPLE_ROWS if style in DETAILED_MODULE_SAMPLES else MODULE_SAMPLE_ROWS
+        return Markup(f'<path d="{pattern_sample_path(style, rows)}"/>')
+    grid = [[style if cell == "1" else None for cell in row] for row in MODULE_SAMPLE_ROWS]
+    return Markup("".join(svg_shapes_from_grid(grid, 0, 100, "currentColor")))
+
+
+MODULE_SAMPLES = {style: module_sample(style) for style, _, _ in MODULE_CHOICES}
+FINDER_SAMPLES = {
+    style: finder_outline_sample_path(style) for style in ("square", "rounded", "circle", *FINDER_SHAPES)
+}
+CENTER_SAMPLES = {style: "".join(map(contour_path, parts)) for style, parts in CENTER_SHAPES.items()}
+CENTER_SUPPORT_SAMPLES = {style: contour_path(points) for style, points in CENTER_SUPPORTS.items()}
 
 
 def get_runtime_root() -> Path:
@@ -56,7 +83,12 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
 
     @app.get("/")
     def index() -> str:
-        return render_template("index.html", decorative_shapes=DECORATIVE_SHAPES, decorative_eyes=DECORATIVE_EYES)
+        return render_template(
+            "index.html", module_choices=MODULE_CHOICES, outline_choices=OUTLINE_CHOICES, center_choices=CENTER_CHOICES,
+            module_aliases=MODULE_STYLE_ALIASES, module_samples=MODULE_SAMPLES,
+            finder_samples=FINDER_SAMPLES, center_samples=CENTER_SAMPLES,
+            center_supports=CENTER_SUPPORT_SAMPLES, center_support_opacity=CENTER_SUPPORT_OPACITY,
+        )
 
     @app.get("/mentions-legales", defaults={"language": "fr"})
     @app.get("/mentions-legales/<any(en,es):language>")
@@ -131,6 +163,7 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
             background_color=payload.get("background_color", ""),
             module_style=payload.get("module_style", ""),
             eye_style=payload.get("eye_style", ""),
+            eye_center=payload.get("eye_center", ""),
             quality=payload.get("quality", ""),
             error_correction=payload.get("error_correction", ""),
             border_size=payload.get("border_size", ""),

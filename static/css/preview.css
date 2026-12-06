@@ -11,6 +11,18 @@
   overflow-wrap: anywhere;
 }
 
+.preview-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.preview-outdated {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 .preview:not([hidden]) + .preview-empty {
   display: none;
 }
@@ -25,7 +37,8 @@
   background-color: var(--section);
 }
 
-.workspace:has(#transparent-background:checked) .preview-frame {
+.preview-frame[data-transparent],
+.workspace:has(#transparent-background:checked) .preview-frame:has(.preview[hidden]) {
   background:
     linear-gradient(45deg, rgba(18, 32, 51, 0.04) 25%, transparent 25%),
     linear-gradient(-45deg, rgba(18, 32, 51, 0.04) 25%, transparent 25%),

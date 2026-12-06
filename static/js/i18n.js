@@ -107,6 +107,9 @@
       document.querySelectorAll("[data-i18n-alt]").forEach((element) => {
         element.setAttribute("alt", translate(element.dataset.i18nAlt));
       });
+      document.querySelectorAll("[data-i18n-title]").forEach((element) => {
+        element.setAttribute("title", translate(element.dataset.i18nTitle));
+      });
       document.querySelectorAll("[data-legal-link]").forEach((link) => {
         link.setAttribute("href", `${link.dataset[currentLanguage]}${link.hash}`);
       });

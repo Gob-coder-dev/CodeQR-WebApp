@@ -197,9 +197,9 @@ Advanced options include:
 - module and eye shapes
 - central logo
 
-The readability panel gives non-blocking warnings about low contrast, transparency, small margins, decorative finder patterns, and large logos. A four-module margin and square finder patterns are the defaults. The decorative finder styles change the center of each finder while keeping its square outline. The "match" option uses square or rounded finders to match those module styles and square finders for other module styles.
+The readability panel gives non-blocking warnings about low contrast, transparency, small margins, decorative finder patterns, and large logos. A four-module margin is the default. The editor defaults to "Match modules when compatible", which follows the square and rounded module styles and uses square finders for other styles. Several decorative finder styles change the center of each finder while keeping its square outline.
 
-The renderer keeps logos centered where space permits. It can move or size them down near the center to keep finder, alignment, and other function patterns clear. Logo exports use high error correction.
+Module styles include individual shapes and patterns that join across neighboring cells, such as Volutes, facets, ribbons, and linked ellipses. Saved Sculpted and Arabesque module styles load as Volutes, Notched squares as Classic, and Fine dots as Dots. Choose the finder outline and center independently. The automatic center uses the outline's matching preset. The renderer keeps logos centered where space permits. It can move or size them down near the center to keep finder, alignment, and other function patterns clear. Logo exports use high error correction.
 
 PNG exports are capped at 4,096 pixels per side. Logos must be PNG, JPEG, or WebP, fit within 4,096 pixels per side and 8 megapixels, and occupy at most 2 MiB. For phone, SMS, and contact numbers, use an explicit international prefix to generate an internationally dialable number. Local numbers keep their local digits regardless of the interface language.
 
@@ -254,6 +254,7 @@ It accepts form data or JSON. Common fields include:
 - `color_mode`
 - `module_style`
 - `eye_style`
+- `eye_center` (optional, defaults to `auto`)
 - `quality`
 - `error_correction`
 - `border_size`

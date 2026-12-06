@@ -36,6 +36,8 @@ const elements = {
   readabilityWarnings: document.querySelector("#readability-warnings"),
   preview: document.querySelector("#preview"),
   previewImage: document.querySelector("#preview-image"),
+  previewFrame: document.querySelector(".preview-frame"),
+  previewOutdated: document.querySelector("#preview-outdated"),
   downloadButton: document.querySelector("#download-button"),
   copyButton: document.querySelector("#copy-button"),
   delightTargets: {
@@ -101,7 +103,7 @@ function invalidatePreview() {
   pendingRequest?.abort();
   pendingRequest = null;
   elements.submitButton.removeAttribute("aria-disabled");
-  previewController.clearCurrentPreview();
+  previewController.markOutdated();
   i18n.setStatus("status.outdated", "info");
 }
 
@@ -113,14 +115,14 @@ async function handleSubmit(event) {
   }
 
   const controller = new AbortController();
+  const transparent = elements.transparentBackgroundField.checked;
   pendingRequest = controller;
   elements.submitButton.setAttribute("aria-disabled", "true");
   i18n.setStatus("status.loading", "loading");
 
   try {
     const blob = await qrApi.generateQrCode(controller.signal, formOptions.getLogoFile());
-    if (pendingRequest === controller) {
-      previewController.setCurrentPreview(blob);
+    if (pendingRequest === controller && await previewController.setCurrentPreview(blob, controller.signal, transparent)) {
       i18n.setStatus("status.previewReady", "success");
       editorLayout.revealPreview();
     }

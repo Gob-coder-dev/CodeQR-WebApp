@@ -11,7 +11,8 @@
     borderSize: "standard",
     colorMode: "solid",
     moduleStyle: "square",
-    eyeStyle: "square",
+    eyeStyle: "match",
+    eyeCenter: "auto",
     quality: "medium",
     logoSize: "22",
     transparentBackground: false,
@@ -56,6 +57,8 @@
       foregroundColor2: [elements.foregroundColor2Field, elements.foregroundHex2Field],
       backgroundColor: [elements.backgroundColorField, elements.backgroundHexField],
     };
+    const moduleAliases = JSON.parse(elements.form.querySelector("#module-style").dataset.moduleAliases);
+    const shapePickers = elements.form.querySelectorAll(".shape-picker");
     const optionFields = {
       outputFormat: elements.outputFormatField,
       errorCorrection: elements.errorCorrectionField,
@@ -63,11 +66,26 @@
       colorMode: elements.colorModeField,
       moduleStyle: elements.form.elements.namedItem("module_style"),
       eyeStyle: elements.form.elements.namedItem("eye_style"),
+      eyeCenter: elements.form.elements.namedItem("eye_center"),
       quality: elements.qualityField,
     };
     let logoFile = null;
     let correctionWithoutLogo = defaultOptions.errorCorrection;
     let fieldError = null;
+
+    function updateShapeSelection(picker) {
+      const choice = picker.querySelector("input:checked").closest("label");
+      const label = choice.querySelector(".shape-label");
+      const selection = picker.querySelector(".shape-current");
+      selection.hidden = choice.classList.contains("shape-choice--text");
+      selection.dataset.i18n = label.dataset.i18n;
+      selection.textContent = label.textContent;
+    }
+
+    for (const picker of shapePickers) {
+      picker.addEventListener("change", () => updateShapeSelection(picker));
+      updateShapeSelection(picker);
+    }
 
     function clearFieldError() {
       if (!fieldError) {
@@ -208,7 +226,8 @@
       if (elements.borderSizeField.value === "small") {
         messages.push("readability.margin");
       }
-      if (!["square", "rounded", "match"].includes(optionFields.eyeStyle.value)) {
+      if (!["square", "rounded", "match"].includes(optionFields.eyeStyle.value) ||
+          !["auto", "square"].includes(optionFields.eyeCenter.value)) {
         messages.push("readability.eyes");
       }
       if (logoFile && Number(elements.logoSizeField.value) > 22) {
@@ -309,10 +328,17 @@
 
     function applyAdvancedOptions(options, file = null) {
       clearFieldError();
+      if (Object.hasOwn(moduleAliases, options.moduleStyle)) {
+        options = { ...options, moduleStyle: moduleAliases[options.moduleStyle] };
+      }
+      if (["hexagon", "octagon", "beveled", "heart", "drop", "cross"].includes(options.eyeStyle)) {
+        options = { ...options, eyeStyle: "square", eyeCenter: options.eyeStyle };
+      }
       for (const [key, field] of Object.entries(optionFields)) {
         const valid = Array.from(field.options ?? field).some((option) => option.value === options[key]);
         field.value = valid ? options[key] : defaultOptions[key];
       }
+      shapePickers.forEach(updateShapeSelection);
       for (const [key, [picker, hex]] of Object.entries(colorFields)) {
         const value = typeof options[key] === "string" ? colorUtils.normalizeHexColor(options[key]) : null;
         picker.value = (value ?? defaultOptions[key]).toLowerCase();

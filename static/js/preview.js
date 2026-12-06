@@ -28,35 +28,52 @@
       window.setTimeout(() => window.URL.revokeObjectURL(url), 0);
     }
 
-    function clearCurrentPreview() {
-      if (currentPreview?.url) {
-        window.URL.revokeObjectURL(currentPreview.url);
+    function markOutdated() {
+      if (!currentPreview) {
+        return;
       }
-
-      currentPreview = null;
-      elements.preview.hidden = true;
-      elements.previewImage.removeAttribute("src");
+      currentPreview.outdated = true;
+      elements.previewOutdated.hidden = false;
       elements.downloadButton.disabled = true;
       elements.copyButton.disabled = true;
     }
 
-    function setCurrentPreview(blob) {
-      clearCurrentPreview();
+    async function setCurrentPreview(blob, signal, transparent) {
       const url = window.URL.createObjectURL(blob);
-      currentPreview = { blob, url };
-      elements.previewImage.src = url;
-      elements.preview.hidden = false;
-      elements.downloadButton.disabled = false;
-      elements.copyButton.disabled = false;
+      try {
+        await loadImage(url);
+        if (signal.aborted) {
+          return false;
+        }
+
+        const previous = currentPreview;
+        currentPreview = { blob, url, outdated: false };
+        elements.previewImage.src = url;
+        elements.preview.hidden = false;
+        elements.previewFrame.toggleAttribute("data-transparent", transparent);
+        elements.previewOutdated.hidden = true;
+        elements.downloadButton.disabled = false;
+        elements.copyButton.disabled = false;
+        if (previous) {
+          window.URL.revokeObjectURL(previous.url);
+        }
+        return true;
+      } finally {
+        if (currentPreview?.url !== url) {
+          window.URL.revokeObjectURL(url);
+        }
+      }
     }
 
-    function loadImage(url) {
-      return new Promise((resolve, reject) => {
-        const image = new Image();
-        image.onload = () => resolve(image);
-        image.onerror = () => reject(new Error("errors.imagePrepare"));
-        image.src = url;
-      });
+    async function loadImage(url) {
+      const image = new Image();
+      image.src = url;
+      try {
+        await image.decode();
+      } catch (error) {
+        throw new Error("errors.imagePrepare", { cause: error });
+      }
+      return image;
     }
 
     async function convertSvgBlobToPng(svgBlob) {
@@ -84,7 +101,7 @@
     }
 
     function downloadCurrentPreview() {
-      if (currentPreview) {
+      if (currentPreview && !currentPreview.outdated) {
         const { blob } = currentPreview;
         triggerDownload(blob, downloadName(elements.filenameField.value, blob.type));
       }
@@ -92,7 +109,7 @@
 
     async function copyCurrentPreview() {
       const preview = currentPreview;
-      if (!preview) {
+      if (!preview || preview.outdated) {
         return;
       }
 
@@ -107,7 +124,7 @@
             ? await convertSvgBlobToPng(preview.blob)
             : preview.blob;
 
-        if (currentPreview !== preview) {
+        if (currentPreview !== preview || preview.outdated) {
           return;
         }
 
@@ -116,20 +133,20 @@
             "image/png": blob,
           }),
         ]);
-        if (currentPreview === preview) {
+        if (currentPreview === preview && !preview.outdated) {
           setStatus("status.copied", "success");
         }
       } catch (error) {
-        if (currentPreview === preview) {
+        if (currentPreview === preview && !preview.outdated) {
           setStatus(error.message || "errors.copyFailed", "error");
         }
       }
     }
 
     return {
-      clearCurrentPreview,
       copyCurrentPreview,
       downloadCurrentPreview,
+      markOutdated,
       setCurrentPreview,
     };
   }

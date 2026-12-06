@@ -59,6 +59,12 @@ BORDER_SIZES = {
 
 COLOR_MODES = {"solid", "horizontal", "vertical", "radial", "square"}
 OUTPUT_FORMATS = {"png", "svg"}
+MODULE_STYLE_ALIASES = {
+    "sculpted": "swirl",
+    "arabesque": "swirl",
+    "notched": "square",
+    "fine_dots": "circle",
+}
 
 
 class QRCodeRequestError(ValueError):
@@ -129,6 +135,7 @@ def resolve_module_style(module_style: str, supported_styles) -> str:
     style = DEFAULT_MODULE_STYLE if module_style is None else str(module_style).strip().lower()
     if not style:
         style = DEFAULT_MODULE_STYLE
+    style = MODULE_STYLE_ALIASES.get(style, style)
 
     if style not in supported_styles:
         raise QRCodeRequestError("Selected QR code shape is not supported.")

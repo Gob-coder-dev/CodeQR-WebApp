@@ -1,15 +1,18 @@
 import io
 
 import pytest
+import qrcode
 import resvg_py
 import zxingcpp
 from PIL import Image
 
+from qr_code.export import prepare_qr
+from qr_code.module_patterns import MODULE_PATTERNS
 from qr_code.options import MAX_PNG_DIMENSION
 from qr_code.payload import build_qr_payload
-from qr_code.rendering import svg_gradient_defs
+from qr_code.rendering import artistic_module_tiles, function_modules, svg_gradient_defs
 from qr_code.service import generate_qr_file, generate_qr_png
-from qr_code.shapes import DECORATIVE_EYES, DECORATIVE_SHAPES
+from qr_code.shapes import CONNECTED_SHAPES, DECORATIVE_EYES, DECORATIVE_SHAPES, FINDER_SHAPES
 
 
 def open_qr(text, output_format, quality="medium", **options):
@@ -66,7 +69,7 @@ def test_large_logo_stays_clear_of_circular_eyes_in_small_codes(output_format):
 
 
 @pytest.mark.parametrize("output_format", ["png", "svg"])
-@pytest.mark.parametrize("style", DECORATIVE_SHAPES)
+@pytest.mark.parametrize("style", DECORATIVE_SHAPES | CONNECTED_SHAPES | MODULE_PATTERNS)
 @pytest.mark.parametrize("with_logo", [False, True])
 def test_new_shapes_decode_at_low_resolution(output_format, style, with_logo):
     logo = None
@@ -77,31 +80,129 @@ def test_new_shapes_decode_at_low_resolution(output_format, style, with_logo):
     text = "https://example.org/audit"
     image = open_qr(
         text, output_format, quality="low", module_style=style,
-        eye_style=style if style in DECORATIVE_EYES else "square",
+        eye_style=style if style in DECORATIVE_EYES or style in FINDER_SHAPES else "square",
         logo_file=logo, logo_size=30,
     )
     assert_decodes(image, text)
 
 
 @pytest.mark.parametrize("output_format", ["png", "svg"])
-def test_large_logo_preserves_the_center_alignment_pattern(output_format):
+@pytest.mark.parametrize("style", ["heart", "swirl", "sparkle"])
+def test_timing_and_alignment_modules_use_the_selected_shape(output_format, style):
+    text = "https://example.org/audit"
+    options = dict(quality="low", module_style=style)
+    matrix = prepare_qr(text, None, **options).matrix
+    image = open_qr(text, output_format, **options)
+    protected = function_modules(matrix.version)
+
+    def neighbors(row, col):
+        return tuple(
+            0 <= y < matrix.modules_count and 0 <= x < matrix.modules_count and matrix.modules[y][x]
+            for y, x in ((row - 1, col), (row, col + 1), (row + 1, col), (row, col - 1))
+        )
+
+    def module_pixels(row, col):
+        step = matrix.box_size
+        x, y = (col + matrix.border) * step, (row + matrix.border) * step
+        return image.crop((x, y, x + step, y + step)).tobytes()
+
+    alignment = qrcode.util.pattern_position(matrix.version)[-1]
+    for row, col in ((6, 8), (alignment, alignment), (alignment - 2, alignment - 2)):
+        adjacent = neighbors(row, col)
+        data_row, data_col = next(
+            (y, x) for y, cells in enumerate(matrix.modules) for x, active in enumerate(cells)
+            if active and not protected[y][x] and neighbors(y, x) == adjacent
+        )
+        assert module_pixels(row, col) == module_pixels(data_row, data_col)
+    assert_decodes(image.resize((220, 220), Image.Resampling.LANCZOS), text)
+
+
+@pytest.mark.parametrize("output_format", ["png", "svg"])
+@pytest.mark.parametrize("module_style,eye_style", [("star", "heart"), ("ellipse", "sculpted")])
+def test_large_logo_preserves_the_center_alignment_pattern(output_format, module_style, eye_style):
     logo = io.BytesIO()
     Image.new("RGB", (350, 350), "#35ac62").save(logo, format="PNG")
     logo.seek(0)
     # This payload with high error correction produces a version 10 QR.
     text = "abcdefghij-" * 10
     image = open_qr(
-        text, output_format, quality="low", module_style="star",
-        eye_style="heart", logo_file=logo, logo_size=30,
+        text, output_format, quality="low", module_style=module_style,
+        eye_style=eye_style, logo_file=logo, logo_size=30,
     )
     assert image.width == 650
     center = image.width // 2
     for row in range(-2, 3):
         for col in range(-2, 3):
-            expected = 0 if max(abs(row), abs(col)) in {0, 2} else 255
-            assert image.getpixel((center + col * 10, center + row * 10)) == (expected,) * 3
+            expected_dark = max(abs(row), abs(col)) in {0, 2}
+            red, green, blue = image.getpixel((center + col * 10, center + row * 10))
+            assert (max(red, green, blue) < 128) if expected_dark else (min(red, green, blue) > 240)
     assert (53, 172, 98) in image.get_flattened_data()
     assert_decodes(image, text)
+
+
+@pytest.mark.parametrize("output_format", ["png", "svg"])
+@pytest.mark.parametrize("module_style,eye_style,eye_center", [
+    ("swirl", "sculpted", "pinwheel"),
+    ("swirl", "round_window", "bars"),
+    ("swirl", "round_window", "bars_horizontal"),
+    ("faceted", "scalloped", "saltire"),
+    ("swirl", "round_window", "cross"),
+    ("swirl", "soft_slash", "heart"),
+    ("heart", "soft_top", "soft_square"),
+    ("heart", "soft_right", "rounded_corner"),
+    ("heart", "soft_bottom", "leaf"),
+    ("heart", "soft_left", "beaded"),
+    ("heart", "slanted", "slanted"),
+    ("heart", "concave", "concave"),
+    ("heart", "beaded", "dot_grid"),
+    ("heart", "round_window", "diamond"),
+    ("heart", "square", "star"),
+    ("heart", "circle", "flower"),
+])
+def test_independent_finder_outlines_and_centers_decode_with_logo(output_format, module_style, eye_style, eye_center):
+    logo = io.BytesIO()
+    Image.new("RGB", (350, 350), "#35ac62").save(logo, format="PNG")
+    logo.seek(0)
+    text = "abcdefghij-" * 10
+    image = open_qr(
+        text, output_format, quality="low", module_style=module_style,
+        eye_style=eye_style, eye_center=eye_center, logo_file=logo, logo_size=30,
+    )
+    assert (53, 172, 98) in image.get_flattened_data()
+    assert_decodes(image, text)
+
+
+@pytest.mark.parametrize("output_format", ["png", "svg"])
+@pytest.mark.parametrize("removed,replacement", [
+    ("sculpted", "swirl"), ("arabesque", "swirl"), ("notched", "square"), ("fine_dots", "circle"),
+])
+def test_legacy_module_styles_resolve_to_their_replacements(output_format, removed, replacement):
+    options = dict(output_format=output_format, eye_style="sculpted")
+    legacy, _, _ = generate_qr_file("Saved style", module_style=removed, **options)
+    current, _, _ = generate_qr_file("Saved style", module_style=replacement, **options)
+    assert legacy == current
+
+
+@pytest.mark.parametrize("output_format", ["png", "svg"])
+@pytest.mark.parametrize("center", ["bars", "bars_horizontal"])
+@pytest.mark.parametrize("outline,text", [("square", "QR demo"), ("angular", "abcdefghij-" * 10)])
+def test_finder_bars_decode_at_small_size(output_format, center, outline, text):
+    image = open_qr(text, output_format, quality="low", eye_style=outline, eye_center=center)
+    assert_decodes(image, text)
+    assert_decodes(image.resize((220, 220), Image.Resampling.LANCZOS), text)
+
+
+def test_linked_modules_leave_white_logo_cells_clear():
+    matrix = qrcode.QRCode(version=1, box_size=10, border=4)
+    matrix.make(fit=False)
+    matrix.modules = [[False] * matrix.modules_count for _ in range(matrix.modules_count)]
+    for row, col in ((9, 10), (9, 11), (10, 11)):
+        matrix.modules[row][col] = True
+
+    plain = {(row, col) for row, col, _ in artistic_module_tiles(matrix, "ellipse", None)}
+    with_logo = {(row, col) for row, col, _ in artistic_module_tiles(matrix, "ellipse", (144, 144, 146, 146))}
+    assert (10, 10) in plain
+    assert (10, 10) not in with_logo
 
 
 def test_svg_square_gradient_has_square_contours():

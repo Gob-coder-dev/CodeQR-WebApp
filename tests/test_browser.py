@@ -34,15 +34,20 @@ def app_url():
 def test_downloaded_preview_matches_current_inputs(browser, app_url):
     with browser.new_page(locale="en-US", viewport={"width": 390, "height": 844}) as page:
         page.goto(app_url)
-        expect(page.locator('#eye-style input[value="square"]')).to_be_checked()
+        expect(page.locator('#eye-style input[value="match"]')).to_be_checked()
         page.locator("#text").fill("First preview")
         page.locator("#submit-button").click()
         preview = page.locator("#preview")
         expect(preview).to_be_visible()
+        image = page.locator("#preview-image")
+        first_src = image.get_attribute("src")
 
         page.locator("#text").fill("Current preview")
-        expect(preview).to_be_hidden()
+        expect(preview).to_be_visible()
+        expect(image).to_have_attribute("src", first_src)
+        expect(page.locator("#preview-outdated")).to_be_visible()
         expect(page.locator("#download-button")).to_be_disabled()
+        expect(page.locator("#copy-button")).to_be_disabled()
         expect(page.locator("#status")).to_contain_text("Generate a new preview")
 
         page.locator(".advanced-options > summary").click()
@@ -50,8 +55,8 @@ def test_downloaded_preview_matches_current_inputs(browser, app_url):
         page.locator("#border-size").select_option("small")
         expect(page.locator("#readability-warnings")).to_contain_text("four modules")
         page.locator("#submit-button").click()
-        expect(preview).to_be_visible()
-        page.wait_for_function("document.querySelector('#preview-image').naturalWidth > 0")
+        expect(page.locator("#preview-outdated")).to_be_hidden()
+        expect(image).not_to_have_attribute("src", first_src)
         with page.expect_download() as downloaded:
             page.locator("#download-button").click()
         assert downloaded.value.suggested_filename == "qr-code.svg"
@@ -114,45 +119,93 @@ def test_shape_samples_support_keyboard_selection_and_reset(browser, app_url):
         page.goto(app_url)
         page.locator(".advanced-options > summary").click()
         modules = page.get_by_role("group", name="Forme des modules")
-        eyes = page.get_by_role("group", name="Style des yeux")
-        expect(modules.get_by_role("radio")).to_have_count(15)
-        expect(eyes.get_by_role("radio")).to_have_count(10)
-        expect(modules.locator(".module-sample").first).to_be_visible()
-        expect(eyes.locator(".eye-sample").first).to_be_visible()
+        eyes = page.get_by_role("group", name="Contour des yeux")
+        center = page.get_by_role("group", name="Centre des yeux")
+        expect(modules.get_by_role("radio")).to_have_count(26)
+        expect(modules.locator('input:is([value="sculpted"], [value="arabesque"], [value="notched"], [value="fine_dots"])')).to_have_count(0)
+        assert modules.locator("input").evaluate_all("(inputs) => inputs.slice(0, 6).map(input => input.value)") == [
+            "square", "rounded", "gapped", "circle", "horizontal", "vertical",
+        ]
+        expect(eyes.get_by_role("radio")).to_have_count(21)
+        expect(center.get_by_role("radio")).to_have_count(23)
+        automatic = eyes.get_by_role("radio", name="Identique aux modules si compatible")
+        expect(automatic).to_be_checked()
+        expect(eyes.locator(".shape-choice--text input")).to_have_value("match")
+        expect(eyes.locator(".shape-choices input")).to_have_count(20)
+        expect(eyes.locator(".shape-current")).to_be_hidden()
+        expect(center.locator(".shape-choice--text input")).to_have_value("auto")
+        expect(center.locator(".shape-choice--text input")).to_be_checked()
+        expect(center.locator(".shape-choices input")).to_have_count(22)
+        expect(center.locator(".shape-current")).to_be_hidden()
+        expect(modules.locator(".shape-illustration").first).to_be_visible()
+        for value in ("sparkle", "tilted_squares", "soft_plus", "diagonal_cross"):
+            path = modules.locator(f'label:has(input[value="{value}"]) path')
+            assert path.get_attribute("d").count("M") == 7
+        expect(eyes.locator(".shape-illustration").first).to_be_visible()
+        assert eyes.locator("svg path").evaluate_all("(paths) => paths.map(path => path.getAttribute('d').match(/M/g).length)") == [2] * 20
+        assert center.locator('label:has(input[value^="bars"]) path:not([fill-opacity])').evaluate_all(
+            "(paths) => paths.map(path => path.getAttribute('d').match(/M/g).length)"
+        ) == [3, 3]
 
         modules.get_by_role("radio", name="Classique").focus()
         page.keyboard.press("ArrowRight")
-        expect(modules.get_by_role("radio", name="Arrondi")).to_be_checked()
-        eyes.get_by_role("radio", name="Identique aux modules si compatible").check()
-        expect(eyes.locator(".eye-sample--match")).to_have_css("border-radius", "5px")
+        expect(modules.get_by_role("radio", name="Arrondi", exact=True)).to_be_checked()
+        expect(modules.locator(".shape-current")).to_have_text("Arrondi")
+        automatic.focus()
+        page.keyboard.press("ArrowRight")
+        expect(eyes.get_by_role("radio", name="Classique")).to_be_checked()
+        page.keyboard.press("ArrowLeft")
+        expect(automatic).to_be_checked()
         assert page.locator("#qr-form").evaluate(
             "(form) => ['module_style', 'eye_style'].map(name => new FormData(form).get(name))"
         ) == ["rounded", "match"]
-        modules.get_by_role("radio", name="Étoile").check()
-        eyes.get_by_role("radio", name="Cœur").check()
+        modules.get_by_role("radio", name="Ellipses liées").check()
+        eyes.get_by_role("radio", name="Contour sculpté").check()
+        expect(eyes.locator(".shape-current")).to_have_text("Contour sculpté")
+        expect(eyes.locator(".shape-current")).to_be_visible()
+        center.get_by_role("radio", name="Croix diagonale").check()
         expect(modules.locator(".shape-illustration").first).to_be_visible()
         expect(eyes.locator(".shape-illustration").first).to_be_visible()
         expect(page.locator("#readability-warnings")).to_contain_text("repères personnalisés")
         assert page.locator("#qr-form").evaluate(
-            "(form) => ['module_style', 'eye_style'].map(name => new FormData(form).get(name))"
-        ) == ["star", "heart"]
+            "(form) => ['module_style', 'eye_style', 'eye_center'].map(name => new FormData(form).get(name))"
+        ) == ["ellipse", "sculpted", "saltire"]
         page.locator("#reset-options").click()
         expect(modules.get_by_role("radio", name="Classique")).to_be_checked()
-        expect(eyes.get_by_role("radio", name="Classique")).to_be_checked()
+        expect(automatic).to_be_checked()
+        expect(eyes.locator(".shape-current")).to_be_hidden()
+        expect(center.get_by_role("radio", name="Selon le contour")).to_be_checked()
+        expect(center.locator(".shape-current")).to_be_hidden()
 
 
 def test_in_flight_preview_is_discarded_on_edit(browser, app_url):
     with browser.new_page(locale="en-US") as page:
         page.goto(app_url)
+        page.locator("#text").fill("Previous preview")
+        page.locator("#submit-button").click()
+        image = page.locator("#preview-image")
+        expect(image).to_be_visible()
+        first_src = image.get_attribute("src")
+
         page.route("**/api/qr-code", lambda _route: None, times=1)
         page.locator("#text").fill("Pending preview")
         with page.expect_request("**/api/qr-code"):
             page.locator("#submit-button").click()
         expect(page.locator("#submit-button")).to_be_disabled()
+        expect(image).to_have_attribute("src", first_src)
         page.locator("#text").fill("New content")
         expect(page.locator("#submit-button")).to_be_enabled()
+        expect(image).to_have_attribute("src", first_src)
+        page.route("**/api/qr-code", lambda route: route.fulfill(content_type="image/png", body=b"invalid image"), times=1)
         page.locator("#submit-button").click()
-        expect(page.locator("#preview")).to_be_visible()
+        expect(page.locator("#status")).to_have_attribute("data-state", "error")
+        expect(image).to_have_attribute("src", first_src)
+        expect(page.locator("#preview-outdated")).to_be_visible()
+        expect(page.locator("#download-button")).to_be_disabled()
+
+        page.locator("#submit-button").click()
+        expect(page.locator("#preview-outdated")).to_be_hidden()
+        expect(image).not_to_have_attribute("src", first_src)
 
 
 def test_privacy_notice_is_linked_in_the_interface_language(browser, app_url):
@@ -403,7 +456,7 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
         page.locator("#logo").set_input_files({"name": "mark.png", "mimeType": "image/png", "buffer": logo.getvalue()})
         page.locator("#logo-size").fill("25")
         page.locator('#module-style input[value="star"]').check()
-        page.locator('#eye-style input[value="heart"]').check()
+        page.locator('#eye-center input[value="heart"]').check()
 
         def save_style(name, with_logo=False):
             page.locator("#saved-style-new").click()
@@ -431,7 +484,7 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
         expect(page.locator("#logo-size-output")).to_have_text("25%")
         expect(page.locator("#saved-logo-name")).to_have_text("mark.png")
         expect(page.locator('#module-style input[value="star"]')).to_be_checked()
-        expect(page.locator('#eye-style input[value="heart"]')).to_be_checked()
+        expect(page.locator('#eye-center input[value="heart"]')).to_be_checked()
         expect(page.locator("#error-correction")).to_have_value("high")
 
         with page.expect_response("**/api/qr-code") as generated:
@@ -445,7 +498,9 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
 
         page.locator("#saved-style-picker > summary").click()
         page.get_by_role("button", name="Plain blue", exact=True).click()
-        expect(page.locator("#preview")).to_be_hidden()
+        expect(page.locator("#preview")).to_be_visible()
+        expect(page.locator("#preview-outdated")).to_be_visible()
+        expect(page.locator("#download-button")).to_be_disabled()
         expect(page.locator("#saved-logo-name")).to_be_hidden()
         expect(page.locator("#error-correction")).to_have_value("quartile")
         assert page.evaluate("document.documentElement.scrollWidth") == 390
