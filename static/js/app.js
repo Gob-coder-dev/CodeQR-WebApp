@@ -25,8 +25,6 @@ const elements = {
   secondaryColorGroup: document.querySelector("#secondary-color-field"),
   backgroundColorGroup: document.querySelector("#background-color-field"),
   transparentBackgroundField: document.querySelector("#transparent-background"),
-  moduleStyleField: document.querySelector("#module-style"),
-  eyeStyleField: document.querySelector("#eye-style"),
   qualityField: document.querySelector("#quality"),
   logoField: document.querySelector("#logo"),
   savedLogoName: document.querySelector("#saved-logo-name"),

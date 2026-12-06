@@ -3,6 +3,26 @@
     data-fr="{{ url_for('legal_page') }}" data-en="{{ url_for('legal_page', language='en') }}"
     data-es="{{ url_for('legal_page', language='es') }}">{{ text }}</a>
 {%- endmacro %}
+{% macro shape_picker(id, name, key, title, choices) -%}
+  <fieldset id="{{ id }}" class="shape-picker">
+    <legend data-i18n="{{ key }}">{{ title }}</legend>
+    <div class="shape-choices">
+      {% for value, label_key, label in choices %}
+        <label class="shape-choice">
+          <input type="radio" name="{{ name }}" value="{{ value }}"{% if loop.first %} checked{% endif %}>
+          {% if name == 'module_style' %}
+            <span class="module-sample module-sample--{{ value }}" aria-hidden="true">
+              {% for cell in '111101011' %}<span{% if cell == '1' %} class="sample-module"{% endif %}></span>{% endfor %}
+            </span>
+          {% else %}
+            <span class="eye-sample eye-sample--{{ value }}" aria-hidden="true"></span>
+          {% endif %}
+          <span class="shape-label" data-i18n="{{ label_key }}">{{ label }}</span>
+        </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+{%- endmacro %}
 <!doctype html>
 
 <html lang="fr">
@@ -354,30 +374,20 @@
 
               <fieldset class="option-section option-section--shapes">
                 <legend data-i18n="shapes.legend">Formes</legend>
-
-                <div class="option-grid">
-                  <div class="field">
-                    <label for="module-style" data-i18n="shapes.modules">Forme des modules</label>
-                    <select id="module-style" name="module_style">
-                      <option value="square" selected data-i18n="module.square">Classique</option>
-                      <option value="rounded" data-i18n="module.rounded">Arrondi</option>
-                      <option value="circle" data-i18n="module.circle">Points</option>
-                      <option value="gapped" data-i18n="module.gapped">Espac&eacute;</option>
-                      <option value="vertical" data-i18n="module.vertical">Barres verticales</option>
-                      <option value="horizontal" data-i18n="module.horizontal">Barres horizontales</option>
-                    </select>
-                  </div>
-
-                  <div class="field">
-                    <label for="eye-style" data-i18n="shapes.eyes">Style des yeux</label>
-                    <select id="eye-style" name="eye_style">
-                      <option value="square" selected data-i18n="module.square">Classique</option>
-                      <option value="rounded" data-i18n="module.rounded">Arrondi</option>
-                      <option value="circle" data-i18n="shapes.circularEyes">Ronds</option>
-                      <option value="match" data-i18n="module.match">Identique aux modules si compatible</option>
-                    </select>
-                  </div>
-                </div>
+                {{ shape_picker('module-style', 'module_style', 'shapes.modules', 'Forme des modules', [
+                  ('square', 'module.square', 'Classique'),
+                  ('rounded', 'module.rounded', 'Arrondi'),
+                  ('circle', 'module.circle', 'Points'),
+                  ('gapped', 'module.gapped', 'Espacé'),
+                  ('vertical', 'module.vertical', 'Barres verticales'),
+                  ('horizontal', 'module.horizontal', 'Barres horizontales')
+                ]) }}
+                {{ shape_picker('eye-style', 'eye_style', 'shapes.eyes', 'Style des yeux', [
+                  ('square', 'module.square', 'Classique'),
+                  ('rounded', 'module.rounded', 'Arrondi'),
+                  ('circle', 'shapes.circularEyes', 'Ronds'),
+                  ('match', 'module.match', 'Identique aux modules si compatible')
+                ]) }}
               </fieldset>
 
               <fieldset class="option-section option-section--logo">

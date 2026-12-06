@@ -61,8 +61,8 @@
       errorCorrection: elements.errorCorrectionField,
       borderSize: elements.borderSizeField,
       colorMode: elements.colorModeField,
-      moduleStyle: elements.moduleStyleField,
-      eyeStyle: elements.eyeStyleField,
+      moduleStyle: elements.form.elements.namedItem("module_style"),
+      eyeStyle: elements.form.elements.namedItem("eye_style"),
       quality: elements.qualityField,
     };
     let logoFile = null;
@@ -208,7 +208,7 @@
       if (elements.borderSizeField.value === "small") {
         messages.push("readability.margin");
       }
-      if (elements.eyeStyleField.value === "circle") {
+      if (optionFields.eyeStyle.value === "circle") {
         messages.push("readability.eyes");
       }
       if (logoFile && Number(elements.logoSizeField.value) > 22) {
@@ -310,7 +310,7 @@
     function applyAdvancedOptions(options, file = null) {
       clearFieldError();
       for (const [key, field] of Object.entries(optionFields)) {
-        const valid = Array.from(field.options).some((option) => option.value === options[key]);
+        const valid = Array.from(field.options ?? field).some((option) => option.value === options[key]);
         field.value = valid ? options[key] : defaultOptions[key];
       }
       for (const [key, [picker, hex]] of Object.entries(colorFields)) {

@@ -34,7 +34,7 @@ def app_url():
 def test_downloaded_preview_matches_current_inputs(browser, app_url):
     with browser.new_page(locale="en-US", viewport={"width": 390, "height": 844}) as page:
         page.goto(app_url)
-        expect(page.locator("#eye-style")).to_have_value("square")
+        expect(page.locator('#eye-style input[value="square"]')).to_be_checked()
         page.locator("#text").fill("First preview")
         page.locator("#submit-button").click()
         preview = page.locator("#preview")
@@ -107,6 +107,30 @@ def test_preview_does_not_move_generation_controls(browser, app_url, width):
         expect(page.locator("#download-button")).to_be_enabled()
         assert abs(submit.bounding_box()["y"] - before["y"]) <= 1
         assert abs(page.locator(".preview-frame").bounding_box()["height"] - frame_before["height"]) <= 1
+
+
+def test_shape_samples_support_keyboard_selection_and_reset(browser, app_url):
+    with browser.new_page(locale="fr-FR", viewport={"width": 390, "height": 844}) as page:
+        page.goto(app_url)
+        page.locator(".advanced-options > summary").click()
+        modules = page.get_by_role("group", name="Forme des modules")
+        eyes = page.get_by_role("group", name="Style des yeux")
+        expect(modules.get_by_role("radio")).to_have_count(6)
+        expect(eyes.get_by_role("radio")).to_have_count(4)
+        expect(modules.locator(".module-sample").first).to_be_visible()
+        expect(eyes.locator(".eye-sample").first).to_be_visible()
+
+        modules.get_by_role("radio", name="Classique").focus()
+        page.keyboard.press("ArrowRight")
+        expect(modules.get_by_role("radio", name="Arrondi")).to_be_checked()
+        eyes.get_by_role("radio", name="Identique aux modules si compatible").check()
+        expect(eyes.locator(".eye-sample--match")).to_have_css("border-radius", "5px")
+        assert page.locator("#qr-form").evaluate(
+            "(form) => ['module_style', 'eye_style'].map(name => new FormData(form).get(name))"
+        ) == ["rounded", "match"]
+        page.locator("#reset-options").click()
+        expect(modules.get_by_role("radio", name="Classique")).to_be_checked()
+        expect(eyes.get_by_role("radio", name="Classique")).to_be_checked()
 
 
 def test_in_flight_preview_is_discarded_on_edit(browser, app_url):
@@ -370,6 +394,8 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
         Image.new("RGB", (40, 40), "red").save(logo, "PNG")
         page.locator("#logo").set_input_files({"name": "mark.png", "mimeType": "image/png", "buffer": logo.getvalue()})
         page.locator("#logo-size").fill("25")
+        page.locator('#module-style input[value="rounded"]').check()
+        page.locator('#eye-style input[value="match"]').check()
 
         def save_style(name, with_logo=False):
             page.locator("#saved-style-new").click()
@@ -396,6 +422,8 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
         expect(page.locator("#foreground-color")).to_have_value("#003366")
         expect(page.locator("#logo-size-output")).to_have_text("25%")
         expect(page.locator("#saved-logo-name")).to_have_text("mark.png")
+        expect(page.locator('#module-style input[value="rounded"]')).to_be_checked()
+        expect(page.locator('#eye-style input[value="match"]')).to_be_checked()
         expect(page.locator("#error-correction")).to_have_value("high")
 
         with page.expect_response("**/api/qr-code") as generated:
