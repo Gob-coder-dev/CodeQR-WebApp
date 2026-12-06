@@ -21,6 +21,7 @@
   --warning: light-dark(#79440c, #ffd194);
   --warning-bg: light-dark(#fff0db, #462f20);
   --warning-line: light-dark(#be8a4c, #ac7a49);
+  --press-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --shadow: 0 24px 60px light-dark(rgb(67 32 28 / 0.12), rgb(0 0 0 / 0.30));
 }
 
@@ -43,6 +44,7 @@
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100svh;
   font-family: "Trebuchet MS", "Gill Sans", sans-serif;
   color: var(--ink);
   background: var(--bg);

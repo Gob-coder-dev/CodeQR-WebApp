@@ -17,29 +17,25 @@
     >
     <link rel="icon" href="{{ url_for('static', filename='icon.png') }}" type="image/png" sizes="64x64">
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% include 'styles.html' %}
   </head>
   <body>
     {% include 'site_header.html' %}
 
     <main class="layout home-layout">
       <section class="hero">
-        <p class="eyebrow" data-i18n="hero.eyebrow">Convertisseur QR</p>
         <h1 data-i18n="hero.title">Cr&eacute;ez un QR code personnalis&eacute;.</h1>
         <p class="lede" data-i18n="hero.lede">
-          G&eacute;n&eacute;rez un QR code pour un lien, un Wi-Fi, un email, un contact ou une localisation, puis ajustez son style avant de le t&eacute;l&eacute;charger ou de le copier.
+          Ajoutez votre contenu et t&eacute;l&eacute;chargez votre QR code en PNG ou SVG.
         </p>
-        <div class="hero-card" aria-label="Fonctionnalit&eacute;s principales" data-i18n-aria-label="hero.featuresAria">
-          <ul class="feature-list">
-            <li data-i18n="hero.featureTypes">QR codes pour liens, Wi-Fi, email, t&eacute;l&eacute;phone, SMS, contact et localisation</li>
-            <li data-i18n="hero.featureExport">Export PNG ou SVG avec aper&ccedil;u avant t&eacute;l&eacute;chargement</li>
-            <li data-i18n="hero.featureOptions">Couleurs, formes, logo, correction d'erreur et marge personnalisables</li>
-          </ul>
-        </div>
       </section>
 
       <section class="panel workspace">
         <form id="qr-form" class="form" action="{{ url_for('create_qr_code') }}" method="post" enctype="multipart/form-data" novalidate>
+          <p class="hint form-privacy">
+            <span data-i18n="privacy.summary">Le serveur reçoit vos données pour générer le QR code.</span>
+            {{ legal_link('Confidentialité', 'privacy.link', 'confidentialite') }}
+          </p>
           <fieldset class="content-section">
             <legend data-i18n="content.legend">Contenu</legend>
 
@@ -62,7 +58,7 @@
                 <textarea
                   id="text"
                   name="text"
-                  rows="6"
+                  rows="4"
                   placeholder="https://example.com ou votre texte"
                   data-i18n-placeholder="content.textPlaceholder"
                 ></textarea>
@@ -457,10 +453,6 @@
 
           <ul id="readability-warnings" class="readability-warnings" aria-live="polite" hidden></ul>
 
-          <p class="hint form-privacy">
-            <span data-i18n="privacy.summary">Vos données sont envoyées au serveur pour générer le QR code.</span>
-            {{ legal_link('Confidentialité', 'privacy.link', 'confidentialite') }}
-          </p>
           <button id="submit-button" class="button" type="submit" form="qr-form">
             <span data-i18n="buttons.generate">G&eacute;n&eacute;rer un aper&ccedil;u</span>
           </button>
@@ -468,38 +460,39 @@
 
         <div class="result">
           <h2 class="preview-title" data-i18n="preview.title">Aper&ccedil;u</h2>
+          <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true" data-i18n="status.initial">
+            Pr&ecirc;t &agrave; g&eacute;n&eacute;rer.
+          </div>
           <div class="result-body">
-            <div id="preview" class="preview" hidden>
-              <div class="preview-frame">
+            <div class="preview-actions">
+              <button id="download-button" class="preview-button preview-button--download" type="button" disabled>
+                <span data-i18n="buttons.download">T&eacute;l&eacute;charger</span>
+              </button>
+              <button id="copy-button" class="preview-button preview-button--copy" type="button" disabled>
+                <span data-i18n="buttons.copy">Copier l'image</span>
+              </button>
+            </div>
+            <div class="preview-frame">
+              <div id="preview" class="preview" hidden>
                 <img
                   id="preview-image"
                   alt="Aper&ccedil;u du QR code g&eacute;n&eacute;r&eacute;"
                   data-i18n-alt="preview.alt"
+                  width="280"
+                  height="280"
                 >
               </div>
-              <div class="field filename-field">
-                <label for="filename" data-i18n="file.label">Nom du fichier</label>
-                <input id="filename" type="text" maxlength="80" placeholder="qr-code" data-i18n-placeholder="file.placeholder">
-                <div id="filename-delight" class="delight-message delight-message--inline" aria-live="polite" hidden></div>
-              </div>
-              <div class="preview-actions">
-                <button id="download-button" class="preview-button preview-button--download" type="button" disabled>
-                  <span data-i18n="buttons.download">T&eacute;l&eacute;charger</span>
-                </button>
-                <button id="copy-button" class="preview-button preview-button--copy" type="button" disabled>
-                  <span data-i18n="buttons.copy">Copier l'image</span>
-                </button>
-              </div>
+              <div class="preview-empty" aria-hidden="true"></div>
             </div>
-            <div class="preview-frame preview-empty" aria-hidden="true"></div>
+            <div class="field filename-field">
+              <label for="filename" data-i18n="file.label">Nom du fichier</label>
+              <input id="filename" type="text" maxlength="80" placeholder="qr-code" data-i18n-placeholder="file.placeholder">
+              <div id="filename-delight" class="delight-message delight-message--inline" aria-live="polite" hidden></div>
+            </div>
             <details class="export-options editor-disclosure" hidden>
               <summary data-i18n="editor.export">Options d'export</summary>
               <div class="export-fields"></div>
             </details>
-          </div>
-
-          <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true" data-i18n="status.initial">
-            G&eacute;n&eacute;rez un aper&ccedil;u, puis t&eacute;l&eacute;chargez ou copiez le QR code.
           </div>
           <div class="result-controls" hidden></div>
         </div>

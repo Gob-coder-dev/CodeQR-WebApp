@@ -70,7 +70,43 @@ def test_downloaded_preview_matches_current_inputs(browser, app_url):
           } });
         }""")
         page.locator("#copy-button").click()
-        page.wait_for_function("window.copiedImage > 0")
+        expect(page.locator("#status")).to_have_text("Image copied to clipboard.")
+        assert page.evaluate("window.copiedImage") > 0
+
+
+def test_invalid_email_has_a_field_error_then_can_be_corrected(browser, app_url):
+    with browser.new_page(locale="fr-FR", viewport={"width": 390, "height": 844}) as page:
+        page.goto(app_url)
+        page.locator("#qr-type").select_option("email")
+        email = page.locator("#email-to")
+        email.fill("adresse-invalide")
+        page.locator("#submit-button").click()
+        expect(email).to_be_focused()
+        expect(email).to_have_attribute("aria-invalid", "true")
+        expect(email).to_have_accessible_description("Saisissez une adresse e-mail valide.")
+        expect(page.locator("#preview")).to_be_hidden()
+
+        email.fill("qr@example.com")
+        expect(page.locator("#qr-field-error")).to_have_count(0)
+        page.locator("#submit-button").click()
+        expect(page.locator("#preview-image")).to_be_visible()
+        expect(page.locator("#submit-button")).to_be_focused()
+
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_preview_does_not_move_generation_controls(browser, app_url, width):
+    with browser.new_page(locale="fr-FR", viewport={"width": width, "height": 900}, reduced_motion="reduce") as page:
+        page.goto(app_url)
+        page.locator("#text").fill("https://example.com")
+        submit = page.locator("#submit-button")
+        submit.scroll_into_view_if_needed()
+        before = submit.bounding_box()
+        frame_before = page.locator(".preview-frame").bounding_box()
+        submit.click()
+        expect(page.locator("#preview-image")).to_be_visible()
+        expect(page.locator("#download-button")).to_be_enabled()
+        assert abs(submit.bounding_box()["y"] - before["y"]) <= 1
+        assert abs(page.locator(".preview-frame").bounding_box()["height"] - frame_before["height"]) <= 1
 
 
 def test_in_flight_preview_is_discarded_on_edit(browser, app_url):
@@ -206,8 +242,7 @@ def test_workspace_uses_desktop_columns_and_mobile_stack(browser, app_url, width
             expect(page.locator(".preview-empty")).to_be_visible()
         else:
             assert result["y"] >= form["y"] + form["height"]
-            expect(page.locator(".hero-card")).to_be_visible()
-            expect(page.locator(".preview-empty")).to_be_hidden()
+            expect(page.locator(".preview-empty")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth") == width
 
         page.locator("#language-button").focus()
@@ -367,13 +402,11 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
             page.locator("#submit-button").click()
         assert generated.value.ok
 
-        def preview_svg():
-            expect(page.locator("#preview")).to_be_visible()
-            return page.locator("#preview-image").evaluate("async (image) => (await fetch(image.src)).text()")
-
-        assert "<image " in preview_svg()
-
         expect(page.locator("#preview")).to_be_visible()
+        with page.expect_download() as branded_file:
+            page.locator("#download-button").click()
+        assert "<image " in branded_file.value.path().read_text(encoding="utf-8")
+
         page.locator("#saved-style-picker > summary").click()
         page.get_by_role("button", name="Plain blue", exact=True).click()
         expect(page.locator("#preview")).to_be_hidden()
@@ -383,7 +416,10 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
         with page.expect_response("**/api/qr-code") as plain:
             page.locator("#submit-button").click()
         assert plain.value.ok
-        assert "<image " not in preview_svg()
+        expect(page.locator("#preview")).to_be_visible()
+        with page.expect_download() as plain_file:
+            page.locator("#download-button").click()
+        assert "<image " not in plain_file.value.path().read_text(encoding="utf-8")
 
 
 def test_saved_styles_rename_validate_and_delete(browser, app_url):

@@ -21,27 +21,22 @@
 }
 
 .preview-title,
-.preview-frame.preview-empty {
+:root:not(.js) .result {
   display: none;
 }
 
 .hero {
-  padding: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
   align-self: start;
 }
 
 .panel {
   padding: 32px;
   align-self: start;
-}
-
-.eyebrow {
-  margin: 0 0 10px;
-  font-size: 0.86rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--primary);
 }
 
 h1 {
@@ -52,34 +47,28 @@ h1 {
 }
 
 .lede {
-  margin: 18px 0 0;
+  margin: 10px 0 0;
   max-width: 32rem;
   font-size: 1rem;
   line-height: 1.55;
   color: var(--muted);
 }
 
-.hero-card {
-  margin-top: 22px;
-  padding: 16px 18px;
-  border-radius: 16px;
-  background: var(--section);
-  border: 1px solid var(--line-soft);
-}
-
-.feature-list {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 0.95rem;
-}
-
 @media (max-width: 900px) {
-  .hero,
   .panel {
-    padding: 24px;
+    padding: clamp(12px, 4vw, 24px);
+  }
+
+  .home-layout {
+    gap: 18px;
+  }
+}
+
+@media (max-width: 420px) {
+  .home-layout h1 {
+    font-size: clamp(1.75rem, 8vw, 2rem);
+    min-block-size: 2lh;
+    text-wrap: balance;
   }
 }
 
@@ -88,21 +77,11 @@ h1 {
     --page-width: 1240px;
   }
 
-  .hero,
   .workspace {
     border: 0;
     background: none;
     box-shadow: none;
     backdrop-filter: none;
-  }
-
-  .hero {
-    padding: 0;
-  }
-
-  .hero .eyebrow,
-  .hero-card {
-    display: none;
   }
 
   .hero .lede {
@@ -127,34 +106,11 @@ h1 {
     box-shadow: var(--shadow);
   }
 
-  .result {
-    display: grid;
-    gap: 16px;
-  }
-
   .preview-title {
     display: block;
     margin: 0;
     font-size: 1.25rem;
   }
-
-  .result .status {
-    grid-row: 2;
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .result .preview {
-    margin: 0;
-  }
-
-  .preview[hidden] + .preview-frame.preview-empty {
-    display: grid;
-  }
-}
-
-.desktop-editor {
-  --editor-inset: 16px;
 }
 
 .editor-disclosure {

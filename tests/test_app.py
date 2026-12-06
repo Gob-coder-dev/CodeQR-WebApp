@@ -6,6 +6,7 @@ from xml.etree import ElementTree
 import pytest
 from PIL import Image, ImageDraw
 
+import app
 from app import MAX_REQUEST_BYTES, create_app
 
 
@@ -26,7 +27,6 @@ def test_index_page_renders():
     response = client.get("/")
 
     assert response.status_code == 200
-    assert b"Convertisseur QR" in response.data
     assert b"QR code personnalis" in response.data
     assert b"Logo central" in response.data
     assert b"foreground-color-hex" in response.data
@@ -53,7 +53,8 @@ def test_index_page_renders():
     assert b"reset-delight" in response.data
     assert b"language-button" in response.data
     assert b"language-menu" in response.data
-    assert b"css/style.css" in response.data
+    assert b"css/base.css" in response.data
+    assert b"css/forms.css" in response.data
     assert b"js/language.js" in response.data
     assert b"js/i18n.js" in response.data
     assert b"js/color-utils.js" in response.data
@@ -289,6 +290,37 @@ def test_qr_code_endpoint_rejects_empty_text():
     }
 
 
+@pytest.mark.parametrize("output_format", ["png", "svg"])
+@pytest.mark.parametrize(
+    "background,foreground,secondary",
+    [("#757575", "#000000", "#ffffff"), ("#ffffff", "#000000", "#ffffff"), ("#000000", "#bb0000", "#008000")],
+)
+def test_qr_code_endpoint_rejects_an_unreadable_gradient(output_format, background, foreground, secondary):
+    response = create_app().test_client().post(
+        "/api/qr-code",
+        json={
+            "text": "https://example.com",
+            "output_format": output_format,
+            "color_mode": "horizontal",
+            "foreground_color": foreground,
+            "foreground_color_2": secondary,
+            "background_color": background,
+        },
+    )
+    assert response.status_code == 400
+    assert response.json == {"error": "QR color and background color need more contrast."}
+
+
+@pytest.mark.parametrize("qr_type,email_field", [("email", "email_to"), ("contact", "contact_email")])
+def test_qr_code_endpoint_rejects_an_invalid_email_address(qr_type, email_field):
+    response = create_app().test_client().post(
+        "/api/qr-code",
+        json={"qr_type": qr_type, email_field: "missing-domain", "contact_first_name": "Ada", "contact_last_name": "Lovelace"},
+    )
+    assert response.status_code == 400
+    assert response.json == {"error": "Please enter a valid email address."}
+
+
 def test_health_endpoint_returns_ok():
     client = create_app().test_client()
 
@@ -296,6 +328,24 @@ def test_health_endpoint_returns_ok():
 
     assert response.status_code == 200
     assert response.json == {"status": "ok"}
+
+
+def test_release_revision_is_fixed_at_worker_startup(monkeypatch, tmp_path):
+    (tmp_path / "tmp").mkdir()
+    revision = tmp_path / "tmp" / "revision"
+    revision.write_text("a" * 40, encoding="ascii")
+    monkeypatch.setattr(app, "get_runtime_root", lambda: tmp_path)
+    old_worker = create_app().test_client()
+    revision.write_text("b" * 40, encoding="ascii")
+    new_worker = create_app().test_client()
+
+    assert old_worker.get("/health").json == {"status": "ok", "revision": "a" * 40}
+    health = new_worker.get("/health")
+    assert health.json == {"status": "ok", "revision": "b" * 40}
+    assert health.headers["Cache-Control"] == "no-store"
+    response = new_worker.post("/api/qr-code", json={"text": "Release check"})
+    assert response.data.startswith(b"\x89PNG\r\n\x1a\n")
+    assert response.headers["X-App-Revision"] == "b" * 40
 
 
 @pytest.mark.parametrize("data", [b"[]", b"null", b"{broken", b'{"text": [1]}', b'{"text":"\\ud800"}'])

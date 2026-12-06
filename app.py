@@ -37,6 +37,10 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
         raise ValueError("At least one concurrent render must be allowed.")
 
     runtime_root = get_runtime_root()
+    try:
+        revision = (runtime_root / "tmp" / "revision").read_text(encoding="ascii").strip()
+    except FileNotFoundError:
+        revision = ""
     app = Flask(
         __name__,
         template_folder=str(runtime_root / "templates"),
@@ -71,7 +75,10 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
 
     @app.get("/health")
     def health():
-        return jsonify({"status": "ok"}), HTTPStatus.OK
+        data = {"status": "ok"}
+        if revision:
+            data["revision"] = revision
+        return jsonify(data), HTTPStatus.OK
 
     @app.errorhandler(RequestEntityTooLarge)
     def request_entity_too_large(_error):
@@ -83,8 +90,16 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
     @app.after_request
     def set_response_headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
-        if request.endpoint == "create_qr_code":
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; img-src 'self' blob: data:; "
+            "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        )
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        if request.endpoint in {"create_qr_code", "health"}:
             response.headers["Cache-Control"] = "no-store"
+            if revision:
+                response.headers["X-App-Revision"] = revision
         return response
 
     def render_qr_response():

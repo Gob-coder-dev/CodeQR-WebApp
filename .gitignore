@@ -5,3 +5,5 @@ __pycache__/
 .env.*
 build/
 dist/
+/graphify-out/
+/tmp/

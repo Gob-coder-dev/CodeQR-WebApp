@@ -49,7 +49,8 @@ The app renders the page, generates QR codes from submitted content on the serve
 |-- requirements.txt
 |-- requirements-dev.txt
 |-- templates/
-|   `-- index.html
+|   |-- index.html
+|   `-- styles.html
 |-- static/
 |   |-- icon.png
 |   |-- css/
@@ -58,8 +59,7 @@ The app renders the page, generates QR codes from submitted content on the serve
 |   |   |-- forms.css
 |   |   |-- language-switcher.css
 |   |   |-- layout.css
-|   |   |-- preview.css
-|   |   `-- style.css
+|   |   `-- preview.css
 |   `-- js/
 |       |-- app.js
 |       |-- color-utils.js
@@ -153,7 +153,9 @@ o2switch serves the app through Phusion Passenger. The Flask WSGI callable is `a
 1. Place the project sources in the application's directory. Keep the Google verification file at the project root.
 2. For a new installation, use **Setup Python App** in cPanel. Set **Application Root** to the project directory, select the website's domain, and set **Application Startup File** to `app.py` and **Application Entry Point** to `app`. The existing deployment uses Python 3.11.
 3. Activate the virtual environment using the command shown in cPanel and run `python -m pip install -r requirements.txt`.
-4. Restart the application in cPanel and confirm that `/health` returns `{"status":"ok"}`.
+4. Restart the application in cPanel and confirm that `/health` returns a status of `ok`.
+
+The GitHub Actions deployment records the revision before asking Passenger to restart. It then verifies that the expected revision responds to `/health` and returns a PNG from the generator. If a release needs to be rolled back, revert the release commit on `main` and let CI redeploy. That run restores the dependency versions from the reverted requirements, restarts Passenger, and checks generation again. For a failed dependency install, check the remote virtualenv against the currently deployed requirements before retrying.
 
 [o2switch's Python deployment guide](https://faq.o2switch.fr/cpanel/logiciels/hebergement-python-multi-version/)
 
@@ -212,7 +214,7 @@ Frontend behavior is split by responsibility:
 - `static/js/preview.js`: preview state, downloads, and clipboard copy.
 - `static/js/qr-api.js`: QR generation API call and response handling.
 - `static/js/app.js`: orchestration and event binding.
-- `static/css/style.css`: CSS entry point that imports `base.css`, `layout.css`, `forms.css`, `preview.css`, `delight.css`, and `language-switcher.css`.
+- `templates/styles.html`: declares the shared stylesheets in cascade order so the browser can discover them in parallel.
 
 Backend QR generation is split by responsibility:
 
@@ -280,7 +282,7 @@ $env:QR_BROWSER_TESTS = '1'
 python -m pytest
 ```
 
-GitHub Actions runs the suite on Python 3.13, builds the Docker image, and checks runtime dependencies for known vulnerabilities. Update and verify the pins in `requirements.txt` when upgrading production dependencies.
+GitHub Actions runs the suite on Python 3.11 and 3.13, builds the Docker image, and checks runtime dependencies for known vulnerabilities. Update and verify the pins in `requirements.txt` when upgrading production dependencies.
 
 ## License
 

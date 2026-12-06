@@ -67,6 +67,44 @@
     };
     let logoFile = null;
     let correctionWithoutLogo = defaultOptions.errorCorrection;
+    let fieldError = null;
+
+    function clearFieldError() {
+      if (!fieldError) {
+        return;
+      }
+      const { field, message, description } = fieldError;
+      field.removeAttribute("aria-invalid");
+      if (description === null) {
+        field.removeAttribute("aria-describedby");
+      } else {
+        field.setAttribute("aria-describedby", description);
+      }
+      message.remove();
+      fieldError = null;
+    }
+
+    function showFieldError(field, key) {
+      clearFieldError();
+      const description = field.getAttribute("aria-describedby");
+      const message = document.createElement("p");
+      message.id = "qr-field-error";
+      message.className = "field-error";
+      message.textContent = translate(key);
+      field.closest(".field").append(message);
+      field.setAttribute("aria-invalid", "true");
+      field.setAttribute("aria-describedby", [description, message.id].filter(Boolean).join(" "));
+      fieldError = { field, message, description, key };
+      focusField(field);
+      return false;
+    }
+
+    elements.form.addEventListener("input", (event) => {
+      if (fieldError?.field === event.target) {
+        clearFieldError();
+      }
+    });
+    elements.qrTypeField.addEventListener("change", clearFieldError);
 
     function normalizeText(value) {
       return (value || "").trim().replace(/\s+/g, " ").toLowerCase();
@@ -87,6 +125,9 @@
     }
 
     function setOptionGroupVisibility(group, isVisible) {
+      if (!isVisible && fieldError && group.contains(fieldError.field)) {
+        clearFieldError();
+      }
       group.hidden = !isVisible;
       group.querySelectorAll("input, select, textarea").forEach((control) => {
         control.disabled = !isVisible;
@@ -144,9 +185,13 @@
 
       const primaryValue = qrType === "wifi" ? field.value : field.value.trim();
       if (!primaryValue || (secondaryField && !secondaryField.value.trim())) {
-        setStatus(requirement.message, "error");
-        focusField(primaryValue ? secondaryField : field);
-        return false;
+        return showFieldError(primaryValue ? secondaryField : field, requirement.message);
+      }
+
+      for (const control of elements.form.querySelectorAll('input:is([type="email"], [type="url"]):enabled')) {
+        if (control.validity.typeMismatch) {
+          return showFieldError(control, control.type === "email" ? "validation.invalidEmail" : "validation.invalidUrl");
+        }
       }
 
       return true;
@@ -186,6 +231,7 @@
     }
 
     function validateBeforeSubmit() {
+      clearFieldError();
       updateQrTypeFields();
       updateConditionalOptions();
 
@@ -198,9 +244,7 @@
 
     function validateLogo() {
       if (logoFile && logoFile.size > maxLogoBytes) {
-        setStatus("validation.logoSize", "error");
-        focusField(elements.logoField);
-        return false;
+        return showFieldError(elements.logoField, "validation.logoSize");
       }
 
       return true;
@@ -208,27 +252,21 @@
 
     function validateColors() {
       if (!colorUtils.syncPickerFromHex(...colorFields.foregroundColor)) {
-        setStatus("validation.foregroundHex", "error");
-        focusField(elements.foregroundHexField);
-        return false;
+        return showFieldError(elements.foregroundHexField, "validation.foregroundHex");
       }
 
       if (
         colorUtils.usesGradientColor() &&
         !colorUtils.syncPickerFromHex(...colorFields.foregroundColor2)
       ) {
-        setStatus("validation.secondaryHex", "error");
-        focusField(elements.foregroundHex2Field);
-        return false;
+        return showFieldError(elements.foregroundHex2Field, "validation.secondaryHex");
       }
 
       if (
         !elements.transparentBackgroundField.checked &&
         !colorUtils.syncPickerFromHex(...colorFields.backgroundColor)
       ) {
-        setStatus("validation.backgroundHex", "error");
-        focusField(elements.backgroundHexField);
-        return false;
+        return showFieldError(elements.backgroundHexField, "validation.backgroundHex");
       }
 
       return true;
@@ -270,6 +308,7 @@
     }
 
     function applyAdvancedOptions(options, file = null) {
+      clearFieldError();
       for (const [key, field] of Object.entries(optionFields)) {
         const valid = Array.from(field.options).some((option) => option.value === options[key]);
         field.value = valid ? options[key] : defaultOptions[key];
@@ -301,6 +340,11 @@
       normalizeFilename,
       normalizeText,
       resetAdvancedOptions,
+      refreshFieldError() {
+        if (fieldError) {
+          fieldError.message.textContent = translate(fieldError.key);
+        }
+      },
       setLogoFile,
       updateConditionalOptions,
       updateLogoSizeOutput,

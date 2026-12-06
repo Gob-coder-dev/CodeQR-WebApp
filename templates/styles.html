@@ -1,0 +1,3 @@
+{% for filename in ('base', 'language-switcher', 'layout', 'forms', 'preview', 'delight') %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/' ~ filename ~ '.css') }}">
+{% endfor %}

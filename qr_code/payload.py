@@ -21,6 +21,12 @@ WIFI_SECURITY_TYPES = {"WPA", "WEP", "nopass"}
 DECIMAL_COORDINATE = re.compile(r"[+-]?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)")
 PHONE_SEPARATORS = re.compile(r"[\s().-]+")
 PHONE_NUMBER = re.compile(r"\+?[0-9]+")
+EMAIL_ADDRESS = re.compile(
+    r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@"
+    r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*",
+    re.IGNORECASE | re.ASCII,
+)
 
 
 def payload_value(payload, key: str) -> str:
@@ -109,6 +115,7 @@ def build_wifi_payload(payload) -> str:
 
 def build_email_payload(payload) -> str:
     recipient = require_value(payload, "email_to", "Please enter an email recipient.")
+    validate_email_address(recipient)
     address = quote(recipient, safe="@!$'()*+,-._~")
     subject = payload_value(payload, "email_subject")
     if "\r" in subject or "\n" in subject:
@@ -139,7 +146,12 @@ def build_sms_payload(payload) -> str:
     return f"sms:{phone_number}?body={quote(message, safe='')}"
 
 
-def normalize_phone_number(value: str, payload=None) -> str:
+def validate_email_address(value: str) -> None:
+    if not EMAIL_ADDRESS.fullmatch(value):
+        raise QRCodeRequestError("Please enter a valid email address.")
+
+
+def normalize_phone_number(value: str) -> str:
     """Normalize phone formatting independently of the caller's locale."""
     number = PHONE_SEPARATORS.sub("", value)
     if not PHONE_NUMBER.fullmatch(number):
@@ -196,6 +208,8 @@ def build_contact_payload(payload) -> str:
         if value:
             if field_name == "contact_phone":
                 value = normalize_phone_number(value)
+            elif field_name == "contact_email":
+                validate_email_address(value)
             lines.append(f"{vcard_name}:{escape_vcard_value(value)}")
 
     lines.append("END:VCARD")

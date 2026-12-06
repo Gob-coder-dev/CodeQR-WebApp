@@ -103,12 +103,22 @@ def prepare_qr(
     foreground_2 = normalize_hex_color(foreground_color_2, DEFAULT_FOREGROUND_COLOR_2, "Second QR color")
     background = normalize_hex_color(background_color, DEFAULT_BACKGROUND_COLOR, "Background color")
     transparent = parse_bool(transparent_background)
-    if not transparent and contrast_ratio(foreground, background) < 3:
-        raise QRCodeRequestError("QR color and background color need more contrast.")
+    color_mode = resolve_color_mode(color_mode)
+    if not transparent:
+        colors = (foreground,) if color_mode == "solid" else (foreground, foreground_2)
+        if any(contrast_ratio(color, background) < 3 for color in colors):
+            raise QRCodeRequestError("QR color and background color need more contrast.")
+        if color_mode != "solid":
+            # A blend can lose contrast between two readable endpoint colors.
+            ramp = (
+                tuple((start * (255 - step) + end * step) // 255 for start, end in zip(foreground, foreground_2))
+                for step in range(1, 255)
+            )
+            if any(contrast_ratio(color, background) < 3 for color in ramp):
+                raise QRCodeRequestError("QR color and background color need more contrast.")
 
     module_style = resolve_module_style(module_style, MODULE_DRAWERS)
     eye_style = effective_eye_style(eye_style, module_style)
-    color_mode = resolve_color_mode(color_mode)
     box_size = resolve_box_size(quality)
     border = resolve_border_size(border_size)
     logo_ratio = resolve_logo_size_ratio(logo_size)

@@ -86,6 +86,7 @@ const savedStyles = QRApp.createSavedStyles({
 });
 
 i18n.addApplyListener(() => {
+  formOptions.refreshFieldError();
   formOptions.updateLogoSizeOutput();
   formOptions.updateReadabilityWarnings();
   savedStyles.updateText();
@@ -101,7 +102,7 @@ function invalidatePreview() {
 
   pendingRequest?.abort();
   pendingRequest = null;
-  elements.submitButton.disabled = false;
+  elements.submitButton.removeAttribute("aria-disabled");
   previewController.clearCurrentPreview();
   i18n.setStatus("status.outdated", "info");
 }
@@ -115,7 +116,7 @@ async function handleSubmit(event) {
 
   const controller = new AbortController();
   pendingRequest = controller;
-  elements.submitButton.disabled = true;
+  elements.submitButton.setAttribute("aria-disabled", "true");
   i18n.setStatus("status.loading", "loading");
 
   try {
@@ -132,7 +133,7 @@ async function handleSubmit(event) {
   } finally {
     if (pendingRequest === controller) {
       pendingRequest = null;
-      elements.submitButton.disabled = false;
+      elements.submitButton.removeAttribute("aria-disabled");
     }
   }
 }

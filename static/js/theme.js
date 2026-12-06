@@ -1,5 +1,6 @@
 (function () {
   const root = document.documentElement;
+  root.classList.add("js");
   const preference = window.matchMedia("(prefers-color-scheme: dark)");
   const cookieName = "qr_theme";
 

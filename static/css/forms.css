@@ -45,7 +45,6 @@ select {
   font: inherit;
   color: var(--ink);
   background: var(--surface);
-  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
 :is(textarea, input)::placeholder {
@@ -63,7 +62,17 @@ input:focus,
 select:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 4px var(--accent-soft);
-  transform: translateY(-1px);
+}
+
+.field-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+[aria-invalid="true"] {
+  border-color: var(--danger);
 }
 
 select {
@@ -243,13 +252,12 @@ input[type="file"] {
   color: var(--ink);
   background: var(--surface);
   cursor: pointer;
-  transition: transform 160ms ease, box-shadow 160ms ease;
 }
 
-.secondary-button:hover:not(:disabled) {
-  transform: translateY(-1px);
-  background: var(--accent-soft);
-  box-shadow: 0 12px 24px color-mix(in srgb, var(--ink) 10%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .secondary-button:hover:not(:disabled) {
+    background: var(--accent-soft);
+  }
 }
 
 .secondary-button:disabled {
@@ -269,15 +277,26 @@ input[type="file"] {
   color: var(--on-primary);
   background: var(--primary);
   cursor: pointer;
-  transition: transform 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
   box-shadow: 0 16px 34px color-mix(in srgb, var(--primary) 23%, transparent);
 }
 
-.button:hover:not(:disabled) {
-  transform: translateY(-1px);
+@media (prefers-reduced-motion: no-preference) {
+  :is(.button, .secondary-button, .preview-button) {
+    transition: transform 120ms var(--press-ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :is(.button, .secondary-button, .preview-button):hover:not(:disabled, [aria-disabled="true"]) {
+      transform: translateY(-1px);
+    }
+  }
+
+  :is(.button, .secondary-button, .preview-button):active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.97);
+  }
 }
 
-.button:disabled {
+.button:is(:disabled, [aria-disabled="true"]) {
   cursor: wait;
   opacity: 0.78;
 }
@@ -306,6 +325,15 @@ input[type="file"] {
 }
 
 @media (max-width: 900px) {
+  .content-section {
+    padding: 12px;
+    background: var(--panel);
+  }
+
+  .content-section #text {
+    min-height: 104px;
+  }
+
   .option-grid,
   .option-section--shapes .option-grid {
     grid-template-columns: 1fr;

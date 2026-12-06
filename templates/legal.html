@@ -13,7 +13,7 @@
     <link rel="alternate" hreflang="x-default" href="{{ public_site_origin }}{{ url_for('legal_page') }}">
     <link rel="icon" href="{{ url_for('static', filename='icon.png') }}" type="image/png" sizes="64x64">
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% include 'styles.html' %}
   </head>
   <body data-server-localized>
     {% include 'site_header.html' %}

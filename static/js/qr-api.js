@@ -10,6 +10,7 @@
     "Please enter a text or a link before generating a QR code.": "backend.emptyText",
     "Please enter a contact first name and last name.": "validation.contact",
     "Please enter a valid phone number.": "validation.phone",
+    "Please enter a valid email address.": "validation.invalidEmail",
     "Content is too long for the selected QR code settings.": "backend.capacity",
     "Logo dimensions must fit within 4096 pixels per side and 8 megapixels.": "backend.logoDimensions",
     "Logo must be a valid PNG, JPEG, or WebP image.": "backend.logoFormat",
