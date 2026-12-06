@@ -22,6 +22,10 @@
   place-items: center;
   border: 1px dashed var(--line-strong);
   border-radius: 18px;
+  background-color: var(--section);
+}
+
+.workspace:has(#transparent-background:checked) .preview-frame {
   background:
     linear-gradient(45deg, rgba(18, 32, 51, 0.04) 25%, transparent 25%),
     linear-gradient(-45deg, rgba(18, 32, 51, 0.04) 25%, transparent 25%),
@@ -29,7 +33,7 @@
     linear-gradient(-45deg, transparent 75%, rgba(18, 32, 51, 0.04) 75%);
   background-position: 0 0, 0 10px, 10px -10px, -10px 0;
   background-size: 20px 20px;
-  background-color: #fffaf8;
+  background-color: #fff;
 }
 
 .preview,

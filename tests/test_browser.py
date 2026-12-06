@@ -204,30 +204,30 @@ def test_theme_follows_system_and_remembers_manual_choice_in_cookie(browser, app
         page.goto(app_url)
         body = page.locator("body")
         toggle = page.get_by_role("button", name="Thème sombre")
-        expect(body).to_have_css("background-color", "rgb(33, 27, 27)")
+        expect(body).to_have_css("background-color", "rgb(27, 26, 24)")
         expect(toggle).to_have_attribute("aria-pressed", "true")
         expect(toggle.locator(".theme-sun")).to_be_visible()
         assert not page.context.cookies()
 
         page.emulate_media(color_scheme="light")
-        expect(body).to_have_css("background-color", "rgb(255, 242, 238)")
+        expect(body).to_have_css("background-color", "rgb(247, 245, 239)")
         expect(toggle).to_have_attribute("aria-pressed", "false")
         expect(toggle.locator(".theme-moon")).to_be_visible()
         assert not page.context.cookies()
 
         toggle.press("Enter")
-        expect(body).to_have_css("background-color", "rgb(33, 27, 27)")
+        expect(body).to_have_css("background-color", "rgb(27, 26, 24)")
         assert [(cookie["name"], cookie["value"]) for cookie in page.context.cookies()] == [("qr_theme", "dark")]
         page.reload()
-        expect(body).to_have_css("background-color", "rgb(33, 27, 27)")
+        expect(body).to_have_css("background-color", "rgb(27, 26, 24)")
         expect(toggle).to_have_attribute("aria-pressed", "true")
 
         page.emulate_media(color_scheme="dark")
         toggle.click()
-        expect(body).to_have_css("background-color", "rgb(255, 242, 238)")
+        expect(body).to_have_css("background-color", "rgb(247, 245, 239)")
         assert [(cookie["name"], cookie["value"]) for cookie in page.context.cookies()] == [("qr_theme", "light")]
         page.reload()
-        expect(body).to_have_css("background-color", "rgb(255, 242, 238)")
+        expect(body).to_have_css("background-color", "rgb(247, 245, 239)")
         expect(toggle).to_have_attribute("aria-pressed", "false")
 
 
