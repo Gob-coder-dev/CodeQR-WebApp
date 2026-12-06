@@ -8,7 +8,6 @@ import qrcode
 from PIL import Image
 from qrcode.exceptions import DataOverflowError
 from qrcode.image.styles.colormasks import SolidFillColorMask
-from qrcode.image.styledpil import StyledPilImage
 
 from qr_code.options import (
     DEFAULT_BACKGROUND_COLOR,
@@ -36,21 +35,27 @@ from qr_code.options import (
 )
 from qr_code.rendering import (
     MODULE_DRAWERS,
+    ProtectedStyledPilImage,
     build_eye_drawer,
     build_module_drawer,
     clear_intersecting_modules,
     colorize_qr,
     draw_circular_eyes,
+    draw_eye_cores,
     effective_eye_style,
+    function_modules,
+    is_eye_core,
     is_eye_module,
     load_logo_image,
     logo_to_data_uri,
     paste_logo,
-    prepare_logo,
+    place_logo,
     svg_circular_eyes,
+    svg_eye_cores,
     svg_gradient_defs,
     svg_shapes_from_grid,
 )
+from qr_code.shapes import DECORATIVE_SHAPES
 
 MAX_QR_BYTES = 7089  # Maximum capacity, with numeric content and low error correction.
 CAPACITY_ERROR = "Content is too long for the selected QR code settings."
@@ -143,9 +148,7 @@ def prepare_qr(
     image_size = total_modules * matrix.box_size
     prepared_logo = None
     if logo is not None:
-        # A centered logo must fit between the finder patterns of small QR versions.
-        finder_gap = (matrix.modules_count - 14) * matrix.box_size
-        prepared_logo = prepare_logo(logo, image_size, min(logo_ratio, finder_gap / image_size))
+        prepared_logo = place_logo(logo, matrix, image_size, logo_ratio)
         if prepared_logo is not None:
             clear_intersecting_modules(matrix, prepared_logo[1])
 
@@ -164,6 +167,8 @@ def generate_qr_svg(text: str, **options) -> bytes:
         background = f'<rect width="100%" height="100%" fill="{color_to_hex(qr.background)}"/>'
 
     circular_eyes = qr.eye_style == "circle"
+    decorative_eyes = qr.eye_style in DECORATIVE_SHAPES
+    protected = function_modules(matrix.version) if qr.module_style in DECORATIVE_SHAPES else None
     style_grid = []
     for row, module_row in enumerate(matrix.modules):
         styles = []
@@ -171,7 +176,12 @@ def generate_qr_svg(text: str, **options) -> bytes:
             style = None
             if is_active:
                 if is_eye_module(row, col, matrix.modules_count):
-                    style = None if circular_eyes else qr.eye_style
+                    if decorative_eyes:
+                        style = None if is_eye_core(row, col, matrix.modules_count) else "square"
+                    else:
+                        style = None if circular_eyes else qr.eye_style
+                elif protected and protected[row][col]:
+                    style = "square"
                 else:
                     style = qr.module_style
             styles.append(style)
@@ -179,6 +189,8 @@ def generate_qr_svg(text: str, **options) -> bytes:
 
     shapes = svg_shapes_from_grid(style_grid, matrix.border, matrix.box_size, fill)
     eyes = svg_circular_eyes(matrix, fill) if circular_eyes else ""
+    if decorative_eyes:
+        eyes = svg_eye_cores(matrix, qr.eye_style, fill)
     logo_element = ""
     if qr.logo is not None:
         logo, (left, top, right, bottom) = qr.logo
@@ -198,9 +210,11 @@ def generate_qr_svg(text: str, **options) -> bytes:
 def generate_qr_png(text: str, **options) -> bytes:
     qr = prepare_qr(text, MAX_PNG_DIMENSION, **options)
     circular_eyes = qr.eye_style == "circle"
+    decorative_eyes = qr.eye_style in DECORATIVE_SHAPES
     eye_style = "square" if circular_eyes else qr.eye_style
     image = qr.matrix.make_image(
-        image_factory=StyledPilImage,
+        image_factory=ProtectedStyledPilImage,
+        protected=function_modules(qr.matrix.version) if qr.module_style in DECORATIVE_SHAPES else None,
         module_drawer=build_module_drawer(qr.module_style),
         eye_drawer=build_eye_drawer(eye_style, qr.module_style),
         color_mask=SolidFillColorMask(),
@@ -208,6 +222,8 @@ def generate_qr_png(text: str, **options) -> bytes:
     mask = image.get_image()
     if circular_eyes:
         draw_circular_eyes(mask, qr.matrix)
+    if decorative_eyes:
+        draw_eye_cores(mask, qr.matrix, qr.eye_style)
     output = colorize_qr(mask, qr.color_mode, qr.foreground, qr.foreground_2, qr.background, qr.transparent)
     if qr.logo is not None:
         output = paste_logo(output, *qr.logo)

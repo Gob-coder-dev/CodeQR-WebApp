@@ -9,10 +9,11 @@ from qr_code.options import MAX_PNG_DIMENSION
 from qr_code.payload import build_qr_payload
 from qr_code.rendering import svg_gradient_defs
 from qr_code.service import generate_qr_file, generate_qr_png
+from qr_code.shapes import DECORATIVE_EYES, DECORATIVE_SHAPES
 
 
-def open_qr(text, output_format, **options):
-    image, _, _ = generate_qr_file(text, output_format=output_format, quality="medium", **options)
+def open_qr(text, output_format, quality="medium", **options):
+    image, _, _ = generate_qr_file(text, output_format=output_format, quality=quality, **options)
     if output_format == "svg":
         image = resvg_py.svg_to_bytes(svg_string=image.decode("utf-8"))
     return Image.open(io.BytesIO(image)).convert("RGB")
@@ -61,6 +62,45 @@ def test_large_logo_stays_clear_of_circular_eyes_in_small_codes(output_format):
     logo.seek(0)
     text = "QR demo"
     image = open_qr(text, output_format, eye_style="circle", logo_file=logo, logo_size=30)
+    assert_decodes(image, text)
+
+
+@pytest.mark.parametrize("output_format", ["png", "svg"])
+@pytest.mark.parametrize("style", DECORATIVE_SHAPES)
+@pytest.mark.parametrize("with_logo", [False, True])
+def test_new_shapes_decode_at_low_resolution(output_format, style, with_logo):
+    logo = None
+    if with_logo:
+        logo = io.BytesIO()
+        Image.new("RGB", (350, 350), "#35ac62").save(logo, format="PNG")
+        logo.seek(0)
+    text = "https://example.org/audit"
+    image = open_qr(
+        text, output_format, quality="low", module_style=style,
+        eye_style=style if style in DECORATIVE_EYES else "square",
+        logo_file=logo, logo_size=30,
+    )
+    assert_decodes(image, text)
+
+
+@pytest.mark.parametrize("output_format", ["png", "svg"])
+def test_large_logo_preserves_the_center_alignment_pattern(output_format):
+    logo = io.BytesIO()
+    Image.new("RGB", (350, 350), "#35ac62").save(logo, format="PNG")
+    logo.seek(0)
+    # This payload with high error correction produces a version 10 QR.
+    text = "abcdefghij-" * 10
+    image = open_qr(
+        text, output_format, quality="low", module_style="star",
+        eye_style="heart", logo_file=logo, logo_size=30,
+    )
+    assert image.width == 650
+    center = image.width // 2
+    for row in range(-2, 3):
+        for col in range(-2, 3):
+            expected = 0 if max(abs(row), abs(col)) in {0, 2} else 255
+            assert image.getpixel((center + col * 10, center + row * 10)) == (expected,) * 3
+    assert (53, 172, 98) in image.get_flattened_data()
     assert_decodes(image, text)
 
 

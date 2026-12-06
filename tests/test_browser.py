@@ -115,8 +115,8 @@ def test_shape_samples_support_keyboard_selection_and_reset(browser, app_url):
         page.locator(".advanced-options > summary").click()
         modules = page.get_by_role("group", name="Forme des modules")
         eyes = page.get_by_role("group", name="Style des yeux")
-        expect(modules.get_by_role("radio")).to_have_count(6)
-        expect(eyes.get_by_role("radio")).to_have_count(4)
+        expect(modules.get_by_role("radio")).to_have_count(15)
+        expect(eyes.get_by_role("radio")).to_have_count(10)
         expect(modules.locator(".module-sample").first).to_be_visible()
         expect(eyes.locator(".eye-sample").first).to_be_visible()
 
@@ -128,6 +128,14 @@ def test_shape_samples_support_keyboard_selection_and_reset(browser, app_url):
         assert page.locator("#qr-form").evaluate(
             "(form) => ['module_style', 'eye_style'].map(name => new FormData(form).get(name))"
         ) == ["rounded", "match"]
+        modules.get_by_role("radio", name="Étoile").check()
+        eyes.get_by_role("radio", name="Cœur").check()
+        expect(modules.locator(".shape-illustration").first).to_be_visible()
+        expect(eyes.locator(".shape-illustration").first).to_be_visible()
+        expect(page.locator("#readability-warnings")).to_contain_text("repères personnalisés")
+        assert page.locator("#qr-form").evaluate(
+            "(form) => ['module_style', 'eye_style'].map(name => new FormData(form).get(name))"
+        ) == ["star", "heart"]
         page.locator("#reset-options").click()
         expect(modules.get_by_role("radio", name="Classique")).to_be_checked()
         expect(eyes.get_by_role("radio", name="Classique")).to_be_checked()
@@ -394,8 +402,8 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
         Image.new("RGB", (40, 40), "red").save(logo, "PNG")
         page.locator("#logo").set_input_files({"name": "mark.png", "mimeType": "image/png", "buffer": logo.getvalue()})
         page.locator("#logo-size").fill("25")
-        page.locator('#module-style input[value="rounded"]').check()
-        page.locator('#eye-style input[value="match"]').check()
+        page.locator('#module-style input[value="star"]').check()
+        page.locator('#eye-style input[value="heart"]').check()
 
         def save_style(name, with_logo=False):
             page.locator("#saved-style-new").click()
@@ -422,8 +430,8 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
         expect(page.locator("#foreground-color")).to_have_value("#003366")
         expect(page.locator("#logo-size-output")).to_have_text("25%")
         expect(page.locator("#saved-logo-name")).to_have_text("mark.png")
-        expect(page.locator('#module-style input[value="rounded"]')).to_be_checked()
-        expect(page.locator('#eye-style input[value="match"]')).to_be_checked()
+        expect(page.locator('#module-style input[value="star"]')).to_be_checked()
+        expect(page.locator('#eye-style input[value="heart"]')).to_be_checked()
         expect(page.locator("#error-correction")).to_have_value("high")
 
         with page.expect_response("**/api/qr-code") as generated:

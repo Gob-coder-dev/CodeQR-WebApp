@@ -17,6 +17,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 
 from qr_code.payload import build_qr_payload
 from qr_code.service import QRCodeRequestError, build_download_name, generate_qr_file
+from qr_code.shapes import DECORATIVE_EYES, DECORATIVE_SHAPES
 
 MAX_REQUEST_BYTES = 3 * 1024 * 1024
 DEFAULT_CONCURRENT_RENDERS = 2
@@ -55,7 +56,7 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
 
     @app.get("/")
     def index() -> str:
-        return render_template("index.html")
+        return render_template("index.html", decorative_shapes=DECORATIVE_SHAPES, decorative_eyes=DECORATIVE_EYES)
 
     @app.get("/mentions-legales", defaults={"language": "fr"})
     @app.get("/mentions-legales/<any(en,es):language>")

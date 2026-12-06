@@ -3,14 +3,36 @@
     data-fr="{{ url_for('legal_page') }}" data-en="{{ url_for('legal_page', language='en') }}"
     data-es="{{ url_for('legal_page', language='es') }}">{{ text }}</a>
 {%- endmacro %}
-{% macro shape_picker(id, name, key, title, choices) -%}
+{% macro shape_picker(id, name, key, title, choices, extras) -%}
+  {% set options = namespace(items=choices) %}
+  {% for value in extras %}
+    {% set options.items = options.items + [(value, 'module.' ~ value, decorative_shapes[value][0])] %}
+  {% endfor %}
   <fieldset id="{{ id }}" class="shape-picker">
     <legend data-i18n="{{ key }}">{{ title }}</legend>
     <div class="shape-choices">
-      {% for value, label_key, label in choices %}
+      {% for value, label_key, label in options.items %}
         <label class="shape-choice">
           <input type="radio" name="{{ name }}" value="{{ value }}"{% if loop.first %} checked{% endif %}>
-          {% if name == 'module_style' %}
+          {% if value in decorative_shapes %}
+            {% set points -%}
+              {% for x, y in decorative_shapes[value][1] %}{{ x }},{{ y }} {% endfor %}
+            {%- endset %}
+            {% if name == 'module_style' %}
+              <svg class="shape-illustration" viewBox="0 0 300 300" fill="currentColor" aria-hidden="true">
+                {% for cell in '111101011' %}
+                  {% if cell == '1' %}
+                    <polygon points="{{ points }}" transform="translate({{ (loop.index0 % 3) * 100 }} {{ (loop.index0 // 3) * 100 }})"/>
+                  {% endif %}
+                {% endfor %}
+              </svg>
+            {% else %}
+              <svg class="shape-illustration" viewBox="0 0 700 700" fill="currentColor" aria-hidden="true">
+                <path d="M0 0H700V700H0Z M100 100H600V600H100Z" fill-rule="evenodd"/>
+                <polygon points="{{ points }}" transform="translate(200 200) scale(3)"/>
+              </svg>
+            {% endif %}
+          {% elif name == 'module_style' %}
             <span class="module-sample module-sample--{{ value }}" aria-hidden="true">
               {% for cell in '111101011' %}<span{% if cell == '1' %} class="sample-module"{% endif %}></span>{% endfor %}
             </span>
@@ -381,13 +403,13 @@
                   ('gapped', 'module.gapped', 'Espacé'),
                   ('vertical', 'module.vertical', 'Barres verticales'),
                   ('horizontal', 'module.horizontal', 'Barres horizontales')
-                ]) }}
+                ], decorative_shapes) }}
                 {{ shape_picker('eye-style', 'eye_style', 'shapes.eyes', 'Style des yeux', [
                   ('square', 'module.square', 'Classique'),
                   ('rounded', 'module.rounded', 'Arrondi'),
                   ('circle', 'shapes.circularEyes', 'Ronds'),
                   ('match', 'module.match', 'Identique aux modules si compatible')
-                ]) }}
+                ], decorative_eyes) }}
               </fieldset>
 
               <fieldset class="option-section option-section--logo">

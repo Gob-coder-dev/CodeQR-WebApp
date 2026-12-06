@@ -208,7 +208,7 @@
       if (elements.borderSizeField.value === "small") {
         messages.push("readability.margin");
       }
-      if (optionFields.eyeStyle.value === "circle") {
+      if (!["square", "rounded", "match"].includes(optionFields.eyeStyle.value)) {
         messages.push("readability.eyes");
       }
       if (logoFile && Number(elements.logoSizeField.value) > 22) {

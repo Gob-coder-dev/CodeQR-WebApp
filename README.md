@@ -197,7 +197,9 @@ Advanced options include:
 - module and eye shapes
 - central logo
 
-The readability panel gives non-blocking warnings about low contrast, transparency, small margins, circular finder patterns, and large logos. A four-module margin and square finder patterns are the defaults. The "match" option keeps square finder patterns for decorative module shapes that do not scan reliably as finder patterns.
+The readability panel gives non-blocking warnings about low contrast, transparency, small margins, decorative finder patterns, and large logos. A four-module margin and square finder patterns are the defaults. The decorative finder styles change the center of each finder while keeping its square outline. The "match" option uses square or rounded finders to match those module styles and square finders for other module styles.
+
+The renderer keeps logos centered where space permits. It can move or size them down near the center to keep finder, alignment, and other function patterns clear. Logo exports use high error correction.
 
 PNG exports are capped at 4,096 pixels per side. Logos must be PNG, JPEG, or WebP, fit within 4,096 pixels per side and 8 megapixels, and occupy at most 2 MiB. For phone, SMS, and contact numbers, use an explicit international prefix to generate an internationally dialable number. Local numbers keep their local digits regardless of the interface language.
 

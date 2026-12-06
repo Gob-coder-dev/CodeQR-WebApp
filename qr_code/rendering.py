@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 from base64 import b64encode
+from functools import lru_cache, partial
 from typing import BinaryIO
 
 import qrcode
@@ -21,6 +22,7 @@ from qrcode.image.styles.moduledrawers.pil import (
     SquareModuleDrawer,
     VerticalBarsDrawer,
 )
+from qrcode.image.styledpil import StyledPilImage
 
 from qr_code.options import (
     DEFAULT_LOGO_SIZE_RATIO,
@@ -34,6 +36,7 @@ from qr_code.options import (
     resolve_eye_style,
     resolve_module_style,
 )
+from qr_code.shapes import DECORATIVE_EYES, DECORATIVE_SHAPES, PolygonModuleDrawer, polygon_points, shape_mask
 
 
 MODULE_DRAWERS = {
@@ -43,12 +46,14 @@ MODULE_DRAWERS = {
     "gapped": lambda: GappedSquareModuleDrawer(size_ratio=0.82),
     "vertical": lambda: VerticalBarsDrawer(horizontal_shrink=0.82),
     "horizontal": lambda: HorizontalBarsDrawer(vertical_shrink=0.82),
+    **{style: partial(PolygonModuleDrawer, style) for style in DECORATIVE_SHAPES},
 }
 
 EYE_DRAWERS = {
     "square": SquareModuleDrawer,
     "rounded": lambda: RoundedModuleDrawer(radius_ratio=0.85),
     "circle": CircleModuleDrawer,
+    **{style: SquareModuleDrawer for style in DECORATIVE_EYES},
 }
 
 SVG_GAPPED_RATIO = 0.82
@@ -117,6 +122,36 @@ def effective_eye_style(eye_style: str, module_style: str) -> str:
     if style == "match":
         return module_style if module_style in {"square", "rounded"} else "square"
     return style
+
+
+@lru_cache(maxsize=40)
+def function_modules(version: int) -> tuple[tuple[bool, ...], ...]:
+    # Build only the QR function patterns, leaving data cells unset.
+    blank = qrcode.QRCode(version=version)
+    count = blank.modules_count = version * 4 + 17
+    blank.modules = [[None] * count for _ in range(count)]
+    for row, col in ((0, 0), (0, count - 7), (count - 7, 0)):
+        blank.setup_position_probe_pattern(row, col)
+    blank.setup_position_adjust_pattern()
+    blank.setup_timing_pattern()
+    blank.setup_type_info(test=True, mask_pattern=0)
+    if version >= 7:
+        blank.setup_type_number(test=True)
+    return tuple(tuple(cell is not None for cell in row) for row in blank.modules)
+
+
+class ProtectedStyledPilImage(StyledPilImage):
+    def __init__(self, *args, protected, **kwargs):
+        self.protected = protected
+        super().__init__(*args, **kwargs)
+        self.draw = ImageDraw.Draw(self._img)
+
+    def drawrect_context(self, row, col, qr):
+        if self.protected and self.protected[row][col] and not is_eye_module(row, col, qr.modules_count):
+            if qr.modules[row][col]:
+                self.draw.rectangle(self.pixel_box(row, col), fill=self.paint_color)
+        else:
+            super().drawrect_context(row, col, qr)
 
 
 def colorize_qr(
@@ -215,6 +250,44 @@ def prepare_logo(
     return logo, logo_box
 
 
+def place_logo(logo: Image.Image, matrix: qrcode.QRCode, image_size: int, ratio: float):
+    step = matrix.box_size
+    border = matrix.border
+    protected = function_modules(matrix.version)
+    near = (border + 7) * step
+    far = image_size - near
+    prepared = prepare_logo(logo, image_size, min(ratio, (far - near) / image_size))
+    if prepared is None:
+        return None
+
+    def fits(box):
+        left, top, right, bottom = box
+        if min(left, top) < near or max(right, bottom) > far:
+            return False
+        first_col, last_col = left // step - border, (right - 1) // step - border
+        first_row, last_row = top // step - border, (bottom - 1) // step - border
+        return not any(any(row[first_col:last_col + 1]) for row in protected[first_row:last_row + 1])
+
+    image, box = prepared
+    if fits(box):
+        return prepared
+
+    # Keep the logo close to the center when an alignment pattern occupies it.
+    reach = matrix.modules_count // 5
+    offsets = range(-reach, reach + 1)
+    positions = sorted(((x * x + y * y, x * step, y * step) for x in offsets for y in offsets))
+    original = image
+    for size in range(max(original.size), 0, -step):
+        image = original.copy()
+        image.thumbnail((size, size), Image.Resampling.LANCZOS)
+        left, top = (image_size - image.width) // 2, (image_size - image.height) // 2
+        for _, dx, dy in positions:
+            box = (left + dx, top + dy, left + dx + image.width, top + dy + image.height)
+            if fits(box):
+                return image, box
+    raise QRCodeRequestError("The logo cannot fit without covering QR markers.")
+
+
 def crop_transparent_padding(logo: Image.Image) -> Image.Image | None:
     alpha_bbox = logo.getchannel("A").getbbox()
     if alpha_bbox is None:
@@ -302,6 +375,27 @@ def svg_circular_eyes(matrix: qrcode.QRCode, fill: str) -> str:
         shapes.append(f'{ring} fill="none" stroke="{fill}" stroke-width="{module}"/>')
         shapes.append(f'<circle cx="{x}" cy="{y}" r="{trim_number(1.5 * module)}" fill="{fill}"/>')
     return "".join(shapes)
+
+
+def is_eye_core(row: int, col: int, count: int) -> bool:
+    near_row, near_col = 2 <= row < 5, 2 <= col < 5
+    return (
+        (near_row and (near_col or count - 5 <= col < count - 2))
+        or (near_col and count - 5 <= row < count - 2)
+    )
+
+
+def draw_eye_cores(image: Image.Image, matrix: qrcode.QRCode, style: str) -> None:
+    module = matrix.box_size
+    core = shape_mask(style, 3 * module)
+    for left, top in finder_origins(matrix):
+        image.paste(core, (left + 2 * module, top + 2 * module))
+
+
+def svg_eye_cores(matrix: qrcode.QRCode, style: str, fill: str) -> str:
+    module = matrix.box_size
+    return "".join(svg_shape(style, left + 2 * module, top + 2 * module, 3 * module, fill)
+                   for left, top in finder_origins(matrix))
 
 
 def svg_gradient_defs(
@@ -610,7 +704,7 @@ def svg_unit_modules(
     shapes = []
     for row, module_row in enumerate(style_grid):
         for col, style in enumerate(module_row):
-            if style not in {"circle", "gapped"}:
+            if style not in {"circle", "gapped"} and style not in DECORATIVE_SHAPES:
                 continue
 
             x, y = module_position(row, col, border, box_size)
@@ -635,6 +729,10 @@ def svg_shapes_from_grid(
 
 
 def svg_shape(style: str, x: int, y: int, box_size: int, fill: str) -> str:
+    if style in DECORATIVE_SHAPES:
+        points = " ".join(f"{trim_number(px)},{trim_number(py)}" for px, py in polygon_points(style, x, y, box_size))
+        return f'<polygon points="{points}" fill="{fill}"/>'
+
     if style == "circle":
         radius = box_size / 2
         return (
