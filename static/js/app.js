@@ -63,6 +63,7 @@ const previewController = QRApp.createPreview({
 });
 const qrApi = QRApp.createQrApi({ elements });
 const editorLayout = QRApp.createEditorLayout({ elements, translate: i18n.translate });
+const locationMap = QRApp.createLocationMap({ translate: i18n.translate });
 const logoPicker = QRApp.createLogoPicker({ i18n, colorUtils, onSelect: applyLogo });
 const formOptions = QRApp.createFormOptions({
   elements,
@@ -91,6 +92,7 @@ const savedStyles = QRApp.createSavedStyles({
 });
 
 i18n.addApplyListener(() => {
+  locationMap.updateText();
   formOptions.refreshFieldError();
   formOptions.updateLogoSizeOutput();
   logoPicker.updateSelection(formOptions.getLogoFile(), elements.logoField.files.length > 0);
@@ -161,7 +163,8 @@ function applyLogo(file) {
 }
 
 function handleFormActivity(event) {
-  if (event.target.closest("#saved-style-dialog, #logo-color-options") || event.target === elements.filenameField) {
+  if (event.target.closest("#saved-style-dialog, #logo-color-options, #location-map-picker") ||
+      event.target === elements.filenameField) {
     return;
   }
   clearErrorStatus();
@@ -182,6 +185,7 @@ editorLayout.exportOptions.addEventListener("input", handleFormActivity);
 editorLayout.exportOptions.addEventListener("change", handleFormActivity);
 elements.qrTypeField.addEventListener("change", () => {
   formOptions.updateQrTypeFields();
+  locationMap.updateVisibility();
   delights.evaluate();
 });
 elements.wifiSecurityField.addEventListener("change", formOptions.updateQrTypeFields);
@@ -226,5 +230,6 @@ formOptions.updateQrTypeFields();
 formOptions.updateLogoSizeOutput();
 formOptions.updateConditionalOptions();
 i18n.init();
+locationMap.updateVisibility();
 savedStyles.init();
 delights.evaluate();

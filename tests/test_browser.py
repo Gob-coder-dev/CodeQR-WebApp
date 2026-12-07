@@ -325,6 +325,98 @@ def test_invalid_email_has_a_field_error_then_can_be_corrected(browser, app_url)
         expect(page.locator("#submit-button")).to_be_focused()
 
 
+def test_inline_location_map_syncs_coordinates_and_generates_geo_qr(browser, app_url):
+    with browser.new_page(locale="fr-FR", viewport={"width": 390, "height": 844}) as page:
+        tile = io.BytesIO()
+        Image.new("RGB", (256, 256), "#E5EDE5").save(tile, "PNG")
+        page.route("https://tile.openstreetmap.org/**", lambda route: route.fulfill(
+            content_type="image/png", body=tile.getvalue(),
+        ))
+        french_searches = []
+        world_searches = []
+
+        def find_address(route):
+            french_searches.append(route.request.url)
+            route.fulfill(headers={"Access-Control-Allow-Origin": "*"}, json={"results": [] if "London" in route.request.url else [
+                {"x": 2.295, "y": 48.858, "kind": "street", "fulltext": "Avenue Anatole France, 75007 Paris"},
+                {"x": 2.293, "y": 48.857, "kind": "housenumber", "fulltext": "12 Avenue Anatole France, 75007 Paris"},
+                {"x": 2.294597, "y": 48.858819, "kind": "housenumber", "fulltext": "5 Avenue Anatole France, 75007 Paris"},
+            ]})
+
+        def find_place(route):
+            world_searches.append(route.request.url)
+            route.fulfill(headers={"Access-Control-Allow-Origin": "*"}, json={"features": [{
+                "geometry": {"type": "Point", "coordinates": [-0.0754, 51.5055]},
+                "properties": {"name": "Tower Bridge", "city": "London"},
+            }]})
+
+        page.route("https://data.geopf.fr/geocodage/completion/**", find_address)
+        page.route("https://photon.komoot.io/**", find_place)
+        page.goto(app_url)
+        assert not page.locator("head script[src*='leaflet']").count()
+        qr_type = page.locator("#qr-type")
+        picker = page.locator("#location-map-picker")
+        expect(picker).to_be_hidden()
+        qr_type.select_option("location")
+        expect(picker).to_be_visible()
+        latitude = page.locator("#location-latitude")
+        longitude = page.locator("#location-longitude")
+        latitude.fill("48,8566")
+        longitude.fill("2.3522")
+        selection = picker.locator("#location-map-selection")
+        expect(selection).to_contain_text("48.8566, 2.3522")
+        expect(latitude).to_have_value("48,8566")
+        marker = picker.locator(".leaflet-marker-icon")
+        expect(marker).to_be_visible()
+        surface = picker.locator("#location-map")
+        surface.click(position={"x": 80, "y": 120})
+        expect(latitude).not_to_have_value("48,8566")
+        expect(longitude).not_to_have_value("2.3522")
+        clicked = latitude.input_value()
+        marker.drag_to(surface, target_position={"x": 155, "y": 172})
+        expect(latitude).not_to_have_value(clicked)
+
+        query = picker.locator("#location-search")
+        top = surface.bounding_box()["y"]
+        query.fill("5 avenue Anatole France Paris")
+        listbox = picker.get_by_role("listbox")
+        expect(listbox).to_be_visible()
+        expect(listbox.get_by_role("option").first).to_have_text("5 Avenue Anatole France, 75007 Paris")
+        expect(listbox.get_by_text("Rue uniquement")).to_be_visible()
+        assert surface.bounding_box()["y"] == top
+        assert len(french_searches) == 1 and not world_searches
+        query.press("ArrowDown")
+        expect(listbox.get_by_role("option").first).to_have_attribute("aria-selected", "true")
+        query.press("Enter")
+        expect(listbox).to_be_hidden()
+        expect(latitude).to_have_value("48.858819")
+        expect(longitude).to_have_value("2.294597")
+        expect(page.locator("#preview")).to_be_hidden()
+
+        query.fill("Tower Bridge London")
+        expect(picker.locator("#location-search-status")).to_have_text("Aucun lieu trouvé en France.")
+        assert not world_searches
+        listbox.get_by_role("option", name="Rechercher dans le monde").click()
+        listbox.get_by_role("option", name="Tower Bridge, London").click()
+        assert len(world_searches) == 1
+        expect(latitude).to_have_value("51.5055")
+        expect(longitude).to_have_value("-0.0754")
+
+        qr_type.select_option("text")
+        expect(picker).to_be_hidden()
+        qr_type.select_option("location")
+        expect(marker).to_be_visible()
+        expect(selection).to_contain_text("51.5055, -0.0754")
+
+        page.locator("#submit-button").click()
+        expect(page.locator("#download-button")).to_be_enabled()
+        with page.expect_download() as downloaded:
+            page.locator("#download-button").click()
+        with Image.open(downloaded.value.path()) as image:
+            code, = zxingcpp.read_barcodes(image.convert("RGB"), formats=zxingcpp.BarcodeFormat.QRCode)
+            assert code.text == "geo:51.5055,-0.0754"
+
+
 @pytest.mark.parametrize("width", [390, 1440])
 def test_preview_does_not_move_generation_controls(browser, app_url, width):
     with browser.new_page(locale="fr-FR", viewport={"width": width, "height": 900}, reduced_motion="reduce") as page:

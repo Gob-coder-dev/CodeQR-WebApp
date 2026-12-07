@@ -227,7 +227,7 @@
             </div>
 
             <div id="qr-fields-location" class="qr-type-fields" data-qr-type-fields="location" hidden>
-              <div class="option-grid">
+              <div class="option-grid location-coordinates">
                 <div class="field">
                   <label for="location-latitude">Latitude</label>
                   <input id="location-latitude" name="location_latitude" type="text" inputmode="decimal" placeholder="48.8566" disabled>
@@ -237,6 +237,31 @@
                   <label for="location-longitude">Longitude</label>
                   <input id="location-longitude" name="location_longitude" type="text" inputmode="decimal" placeholder="2.3522" disabled>
                 </div>
+              </div>
+              <div id="location-map-picker" class="location-map-picker" hidden
+                data-map-script="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"
+                data-map-styles="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}"
+                data-tile-url="{{ map_tiles }}" data-search-url="{{ place_search }}" data-address-url="{{ address_search }}">
+                <div class="location-search-form">
+                  <label id="location-search-label" for="location-search" data-i18n="map.searchLabel">Adresse ou nom de lieu</label>
+                  <input id="location-search" form="location-search-form" type="text" inputmode="search" enterkeyhint="search"
+                    maxlength="160" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                    aria-controls="location-search-results" aria-describedby="location-map-privacy">
+                  <div class="location-search-popup" hidden>
+                    <p id="location-search-status" class="hint" role="status"></p>
+                    <ul id="location-search-results" class="location-search-results" role="listbox"
+                      aria-labelledby="location-search-label" hidden></ul>
+                  </div>
+                </div>
+                <div id="location-map" class="location-map" role="region" aria-label="Carte interactive"
+                  data-i18n-aria-label="map.region"></div>
+                <p id="location-map-status" class="hint" role="status"></p>
+                <p id="location-map-selection" class="hint location-map-selection" role="status">Clique sur la carte pour poser le repère.</p>
+                <button id="location-map-center" type="button" class="secondary-button" data-i18n="map.center"
+                  disabled>Choisir le centre</button>
+                <p id="location-map-privacy" class="hint" data-i18n="map.privacy">
+                  Carte OpenStreetMap. Les adresses françaises sont recherchées avec l’IGN, la recherche mondiale avec Photon.
+                </p>
               </div>
             </div>
           </fieldset>
@@ -580,6 +605,7 @@
           <div class="result-controls" hidden></div>
         </div>
       </section>
+      <form id="location-search-form"></form>
       <dialog id="emoji-picker" class="emoji-picker" aria-labelledby="emoji-picker-title"
         data-catalog-root="{{ url_for('static', filename='logos/') }}"
         data-artwork-url="{{ url_for('emoji_image', key='EMOJI_KEY') }}">
@@ -638,6 +664,7 @@
     <script src="{{ url_for('static', filename='js/qr-api.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/editor-layout.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/logo-picker.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/location-map.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
   </body>
 </html>

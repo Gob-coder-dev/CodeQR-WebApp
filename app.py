@@ -35,6 +35,9 @@ MAX_REQUEST_BYTES = 3 * 1024 * 1024
 DEFAULT_CONCURRENT_RENDERS = 2
 GOOGLE_VERIFICATION_FILE = "google79a75c563a2fb2c4.html"
 PUBLIC_SITE_ORIGIN = "https://www.qrcode.pixellabo.fr"
+MAP_TILE_ORIGIN = "https://tile.openstreetmap.org"
+PLACE_SEARCH_ORIGIN = "https://photon.komoot.io"
+ADDRESS_SEARCH_ORIGIN = "https://data.geopf.fr"
 LEGAL_LANGUAGES = ("fr", "en", "es")
 MODULE_SAMPLE_ROWS = ("111", "101", "011")
 LINKED_SAMPLE_ROWS = ("1101", "1110", "0010", "1011")
@@ -110,6 +113,9 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
             frame_font_groups=FRAME_FONT_GROUPS,
             frame_color=DEFAULT_FRAME_COLOR,
             max_frame_text=MAX_FRAME_TEXT, max_frame_font_bytes=MAX_FRAME_FONT_BYTES,
+            map_tiles=f"{MAP_TILE_ORIGIN}/{{z}}/{{x}}/{{y}}.png",
+            place_search=f"{PLACE_SEARCH_ORIGIN}/api/",
+            address_search=f"{ADDRESS_SEARCH_ORIGIN}/geocodage/completion/",
         )
 
     @app.get("/frame-font-sample/<style>.svg")
@@ -160,8 +166,13 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
     @app.after_request
     def set_response_headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
+        map_images = f" {MAP_TILE_ORIGIN}" if request.endpoint == "index" else ""
+        map_search = (
+            f"connect-src 'self' {ADDRESS_SEARCH_ORIGIN} {PLACE_SEARCH_ORIGIN}; "
+            if request.endpoint == "index" else ""
+        )
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' blob: data:; "
+            f"default-src 'self'; img-src 'self' blob: data:{map_images}; {map_search}"
             "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         )
         response.headers["X-Frame-Options"] = "DENY"

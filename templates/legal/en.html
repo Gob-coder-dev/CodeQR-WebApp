@@ -13,6 +13,9 @@
   <p>When you generate a QR code, the server receives the form contents, settings and any optional files, such as a logo or a frame font. Depending on the selected QR type, the contents may include contact details or Wi-Fi credentials. The information needed for the QR code is required to obtain the image.</p>
   <p>This information is used to create and return the image you request. The application does not retain the contents, uploaded files or the generated image after processing the request. The exported QR code contains the information you chose, and anyone who reads it can access that information.</p>
 
+  <h3>Location map</h3>
+  <p>When you select the Location QR type, your browser requests images of the displayed area from <a href="https://osmfoundation.org/wiki/Privacy_Policy">OpenStreetMap</a>. As you type an address or place name, the text is sent to <a href="https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/autocompletion/">IGN’s Géoplateforme</a>. If you choose a worldwide search, the text is sent to <a href="https://github.com/komoot/photon#demo-server">Photon</a>, Komoot’s place search service. These connections send your IP address to the respective services.</p>
+
   <h3>Hosting logs</h3>
   <p>o2switch hosts the site and processes the requests needed to serve it. Access logs may include your IP address, the date, the requested address, the HTTP status, the browser and the referring page if supplied. Under the settings in use, raw logs are not archived and are deleted after processing by the hosting provider’s tools.</p>
   <p>The legal basis for these activities is the publisher’s legitimate interest in providing the requested generator and keeping the website operational and secure, under Article 6(1)(f) of the GDPR.</p>

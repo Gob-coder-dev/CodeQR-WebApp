@@ -7,6 +7,7 @@ The app renders the page, generates QR codes from submitted content on the serve
 ## Features
 
 - supports QR codes for text/URL, Wi-Fi, email, phone, SMS, vCard contact, and location
+- lets users choose location coordinates on a map or search by address or place name
 - generates PNG or SVG files with Python
 - shows a preview before download
 - can copy the generated QR code image to the clipboard
@@ -27,6 +28,11 @@ licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and is
 The [source license notices](static/logos/) ship with the assets.
 Social badges use marks from [Simple Icons 11.15.0](https://github.com/simple-icons/simple-icons/tree/11.15.0)
 on square backgrounds. Trademark terms remain with each brand.
+
+When the location QR type is selected, the map below the coordinate fields loads [Leaflet 1.9.4](https://leafletjs.com/) locally and displays [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/).
+French address and place suggestions use the [IGN Géoplateforme autocomplete service](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/autocompletion/).
+Explicit worldwide searches use the public [Photon demo service](https://github.com/komoot/photon#demo-server) for occasional lookups.
+For sustained search traffic, point the app to a dedicated Photon service and update its allowed origin in the content security policy.
 
 ## Tech Stack
 
