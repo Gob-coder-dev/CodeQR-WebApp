@@ -7,7 +7,7 @@
     const workspace = form.closest(".workspace");
     const advanced = form.querySelector(".advanced-options");
     const technicalFields = advanced.querySelector(".option-section--format");
-    const technicalLegend = technicalFields.querySelector("legend");
+    const technicalSummary = technicalFields.querySelector("summary");
     const formatGrid = technicalFields.querySelector(".option-grid");
     const exportFields = [...formatGrid.querySelectorAll(".export-field")];
     const filename = workspace.querySelector(".filename-field");
@@ -29,9 +29,9 @@
       const isDesktop = desktop.matches;
       const focused = document.activeElement;
       exportOptions.hidden = resultControls.hidden = !isDesktop;
-      const legendKey = isDesktop ? "editor.technical" : "advanced.formatLegend";
-      technicalLegend.dataset.i18n = legendKey;
-      technicalLegend.textContent = translate(legendKey);
+      const summaryKey = isDesktop ? "editor.technical" : "advanced.formatLegend";
+      technicalSummary.dataset.i18n = summaryKey;
+      technicalSummary.textContent = translate(summaryKey);
 
       if (isDesktop) {
         exportOptions.querySelector(".export-fields").append(...exportFields, filename);

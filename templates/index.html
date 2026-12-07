@@ -267,185 +267,192 @@
                 <p id="saved-style-picker-status" class="hint saved-style-status" role="status" aria-atomic="true"></p>
               </div>
 
-              <fieldset class="option-section option-section--format">
-                <legend data-i18n="advanced.formatLegend">Format et qualit&eacute;</legend>
+              <details class="option-section option-section--format">
+                <summary data-i18n="advanced.formatLegend">Format et qualit&eacute;</summary>
+                <div class="option-section-content">
+                  <div class="option-grid">
+                    <div class="field export-field">
+                      <label for="output-format" data-i18n="advanced.outputFormat">Format du fichier</label>
+                      <select id="output-format" name="output_format" form="qr-form">
+                        <option value="png" selected>PNG</option>
+                        <option value="svg">SVG</option>
+                      </select>
+                    </div>
 
-                <div class="option-grid">
-                  <div class="field export-field">
-                    <label for="output-format" data-i18n="advanced.outputFormat">Format du fichier</label>
-                    <select id="output-format" name="output_format" form="qr-form">
-                      <option value="png" selected>PNG</option>
-                      <option value="svg">SVG</option>
+                    <div class="field export-field">
+                      <label for="quality" data-i18n="advanced.quality">Qualit&eacute; de r&eacute;solution</label>
+                      <select id="quality" name="quality" form="qr-form">
+                        <option value="low" data-i18n="quality.low">Bas</option>
+                        <option value="medium" selected data-i18n="quality.medium">Standard</option>
+                        <option value="high" data-i18n="quality.high">Haute</option>
+                        <option value="very_high" data-i18n="quality.veryHigh">Tr&egrave;s haute</option>
+                      </select>
+                    </div>
+
+                    <div class="field">
+                      <label for="error-correction" data-i18n="advanced.errorCorrection">Correction d'erreur</label>
+                      <select id="error-correction" name="error_correction">
+                        <option value="low" data-i18n="errorCorrection.low">Basse</option>
+                        <option value="medium" selected data-i18n="errorCorrection.medium">Standard</option>
+                        <option value="quartile" data-i18n="errorCorrection.quartile">Haute</option>
+                        <option value="high" data-i18n="errorCorrection.high">Maximale</option>
+                      </select>
+                    </div>
+
+                    <div class="field">
+                      <label for="border-size" data-i18n="advanced.border">Marge autour du QR code</label>
+                      <select id="border-size" name="border_size">
+                        <option value="small" data-i18n="border.small">Petite</option>
+                        <option value="standard" selected data-i18n="border.standard">Standard</option>
+                        <option value="large" data-i18n="border.large">Large</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </details>
+
+              <details class="option-section option-section--colors">
+                <summary data-i18n="colors.legend">Couleurs</summary>
+                <div class="option-section-content">
+                  <div class="field">
+                    <label for="color-mode" data-i18n="colors.mode">Mode de couleur</label>
+                    <select id="color-mode" name="color_mode">
+                      <option value="solid" selected data-i18n="colorMode.solid">Couleur unie</option>
+                      <option value="horizontal" data-i18n="colorMode.horizontal">D&eacute;grad&eacute; horizontal</option>
+                      <option value="vertical" data-i18n="colorMode.vertical">D&eacute;grad&eacute; vertical</option>
+                      <option value="radial" data-i18n="colorMode.radial">D&eacute;grad&eacute; radial</option>
+                      <option value="square" data-i18n="colorMode.square">D&eacute;grad&eacute; carr&eacute;</option>
                     </select>
                   </div>
 
-                  <div class="field export-field">
-                    <label for="quality" data-i18n="advanced.quality">Qualit&eacute; de r&eacute;solution</label>
-                    <select id="quality" name="quality" form="qr-form">
-                      <option value="low" data-i18n="quality.low">Bas</option>
-                      <option value="medium" selected data-i18n="quality.medium">Standard</option>
-                      <option value="high" data-i18n="quality.high">Haute</option>
-                      <option value="very_high" data-i18n="quality.veryHigh">Tr&egrave;s haute</option>
-                    </select>
+                  <div class="option-grid">
+                    <div class="field color-field">
+                      <label for="foreground-color" data-i18n="colors.foreground">Couleur du QR code</label>
+                      {{ color_inputs('foreground-color', 'foreground_color', '#000000',
+                        'Code hexadécimal de la couleur du QR code', 'colors.foregroundHexAria') }}
+                    </div>
+
+                    <div id="secondary-color-field" class="field color-field" hidden>
+                      <label for="foreground-color-2" data-i18n="colors.secondary">Couleur secondaire du QR code</label>
+                      {{ color_inputs('foreground-color-2', 'foreground_color_2', '#0F766E',
+                        'Code hexadécimal de la couleur secondaire', 'colors.secondaryHexAria', disabled=True) }}
+                    </div>
+
+                    <div id="background-color-field" class="field color-field">
+                      <label for="background-color" data-i18n="colors.background">Couleur du fond</label>
+                      {{ color_inputs('background-color', 'background_color', '#FFFFFF',
+                        'Code hexadécimal de la couleur du fond', 'colors.backgroundHexAria') }}
+                    </div>
                   </div>
 
+                  <label class="checkbox-field" for="transparent-background">
+                    <input
+                      id="transparent-background"
+                      name="transparent_background"
+                      type="checkbox"
+                    >
+                    <span data-i18n="colors.transparent">Fond transparent</span>
+                  </label>
+                  <div id="color-delight" class="delight-message delight-message--inline" aria-live="polite" hidden></div>
+                </div>
+              </details>
+
+              <details class="option-section option-section--shapes">
+                <summary data-i18n="shapes.legend">Formes</summary>
+                <div class="option-section-content">
+                  {{ shape_picker('module-style', 'module_style', 'shapes.modules', 'Forme des modules', module_choices) }}
+                  {{ shape_picker('eye-style', 'eye_style', 'shapes.outline', 'Contour des yeux', outline_choices, text_first=True) }}
+                  {{ shape_picker('eye-center', 'eye_center', 'shapes.center', 'Centre des yeux', center_choices, text_first=True) }}
+                </div>
+              </details>
+
+              <details class="option-section option-section--logo">
+                <summary data-i18n="logo.legend">Logo</summary>
+                <div class="option-section-content">
                   <div class="field">
-                    <label for="error-correction" data-i18n="advanced.errorCorrection">Correction d'erreur</label>
-                    <select id="error-correction" name="error_correction">
-                      <option value="low" data-i18n="errorCorrection.low">Basse</option>
-                      <option value="medium" selected data-i18n="errorCorrection.medium">Standard</option>
-                      <option value="quartile" data-i18n="errorCorrection.quartile">Haute</option>
-                      <option value="high" data-i18n="errorCorrection.high">Maximale</option>
-                    </select>
+                    <label for="logo" data-i18n="logo.label">Logo central</label>
+                    <input
+                      id="logo"
+                      name="logo"
+                      type="file"
+                      accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                    >
+                    <p class="hint" data-i18n="logo.hint">PNG transparent conseill&eacute;. Les modules sous le logo sont nettoy&eacute;s.</p>
+                    <p id="saved-logo-name" class="hint saved-logo-name" hidden></p>
+                    <button id="remove-logo" class="secondary-button" type="button" data-i18n="logo.remove" hidden>Retirer le logo</button>
                   </div>
 
-                  <div class="field">
-                    <label for="border-size" data-i18n="advanced.border">Marge autour du QR code</label>
-                    <select id="border-size" name="border_size">
-                      <option value="small" data-i18n="border.small">Petite</option>
-                      <option value="standard" selected data-i18n="border.standard">Standard</option>
-                      <option value="large" data-i18n="border.large">Large</option>
-                    </select>
+                  <div id="logo-size-field" class="field range-field" hidden>
+                    <label for="logo-size" data-i18n="logo.size">Taille du logo</label>
+                    <input
+                      id="logo-size"
+                      name="logo_size"
+                      type="range"
+                      min="10"
+                      max="30"
+                      step="1"
+                      value="22"
+                      disabled
+                    >
+                    <output id="logo-size-output" for="logo-size">22%</output>
                   </div>
                 </div>
-              </fieldset>
+              </details>
 
-              <fieldset class="option-section option-section--colors">
-                <legend data-i18n="colors.legend">Couleurs</legend>
-
-                <div class="field">
-                  <label for="color-mode" data-i18n="colors.mode">Mode de couleur</label>
-                  <select id="color-mode" name="color_mode">
-                    <option value="solid" selected data-i18n="colorMode.solid">Couleur unie</option>
-                    <option value="horizontal" data-i18n="colorMode.horizontal">D&eacute;grad&eacute; horizontal</option>
-                    <option value="vertical" data-i18n="colorMode.vertical">D&eacute;grad&eacute; vertical</option>
-                    <option value="radial" data-i18n="colorMode.radial">D&eacute;grad&eacute; radial</option>
-                    <option value="square" data-i18n="colorMode.square">D&eacute;grad&eacute; carr&eacute;</option>
-                  </select>
-                </div>
-
-                <div class="option-grid">
-                  <div class="field color-field">
-                    <label for="foreground-color" data-i18n="colors.foreground">Couleur du QR code</label>
-                    {{ color_inputs('foreground-color', 'foreground_color', '#000000',
-                      'Code hexadécimal de la couleur du QR code', 'colors.foregroundHexAria') }}
+              <details class="option-section option-section--frame">
+                <summary data-i18n="frame.legend">Cadre</summary>
+                <div class="option-section-content">
+                  {{ shape_picker('frame-style', 'frame_style', 'frame.choices', 'Modèle', frame_choices, text_first=True) }}
+                  <div id="frame-color-options" class="field color-field" hidden>
+                    <label for="frame-color" data-i18n="frame.color">Couleur du cadre</label>
+                    {{ color_inputs('frame-color', 'frame_color', frame_color,
+                      'Code hexadécimal de la couleur du cadre', 'frame.hexAria', disabled=True) }}
                   </div>
-
-                  <div id="secondary-color-field" class="field color-field" hidden>
-                    <label for="foreground-color-2" data-i18n="colors.secondary">Couleur secondaire du QR code</label>
-                    {{ color_inputs('foreground-color-2', 'foreground_color_2', '#0F766E',
-                      'Code hexadécimal de la couleur secondaire', 'colors.secondaryHexAria', disabled=True) }}
-                  </div>
-
-                  <div id="background-color-field" class="field color-field">
-                    <label for="background-color" data-i18n="colors.background">Couleur du fond</label>
-                    {{ color_inputs('background-color', 'background_color', '#FFFFFF',
-                      'Code hexadécimal de la couleur du fond', 'colors.backgroundHexAria') }}
-                  </div>
-                </div>
-
-                <label class="checkbox-field" for="transparent-background">
-                  <input
-                    id="transparent-background"
-                    name="transparent_background"
-                    type="checkbox"
-                  >
-                  <span data-i18n="colors.transparent">Fond transparent</span>
-                </label>
-                <div id="color-delight" class="delight-message delight-message--inline" aria-live="polite" hidden></div>
-              </fieldset>
-
-              <fieldset class="option-section option-section--shapes">
-                <legend data-i18n="shapes.legend">Formes</legend>
-                {{ shape_picker('module-style', 'module_style', 'shapes.modules', 'Forme des modules', module_choices) }}
-                {{ shape_picker('eye-style', 'eye_style', 'shapes.outline', 'Contour des yeux', outline_choices, text_first=True) }}
-                {{ shape_picker('eye-center', 'eye_center', 'shapes.center', 'Centre des yeux', center_choices, text_first=True) }}
-              </fieldset>
-
-              <fieldset class="option-section option-section--logo">
-                <legend data-i18n="logo.legend">Logo</legend>
-
-                <div class="field">
-                  <label for="logo" data-i18n="logo.label">Logo central</label>
-                  <input
-                    id="logo"
-                    name="logo"
-                    type="file"
-                    accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-                  >
-                  <p class="hint" data-i18n="logo.hint">PNG transparent conseill&eacute;. Les modules sous le logo sont nettoy&eacute;s.</p>
-                  <p id="saved-logo-name" class="hint saved-logo-name" hidden></p>
-                  <button id="remove-logo" class="secondary-button" type="button" data-i18n="logo.remove" hidden>Retirer le logo</button>
-                </div>
-
-                <div id="logo-size-field" class="field range-field" hidden>
-                  <label for="logo-size" data-i18n="logo.size">Taille du logo</label>
-                  <input
-                    id="logo-size"
-                    name="logo_size"
-                    type="range"
-                    min="10"
-                    max="30"
-                    step="1"
-                    value="22"
-                    disabled
-                  >
-                  <output id="logo-size-output" for="logo-size">22%</output>
-                </div>
-              </fieldset>
-
-              <fieldset class="option-section">
-                <legend data-i18n="frame.legend">Cadre</legend>
-                {{ shape_picker('frame-style', 'frame_style', 'frame.choices', 'Modèle', frame_choices, text_first=True) }}
-                <div id="frame-color-options" class="field color-field" hidden>
-                  <label for="frame-color" data-i18n="frame.color">Couleur du cadre</label>
-                  {{ color_inputs('frame-color', 'frame_color', frame_color,
-                    'Code hexadécimal de la couleur du cadre', 'frame.hexAria', disabled=True) }}
-                </div>
-                <div id="frame-caption-options" class="frame-caption-options" hidden>
-                  <div class="field">
-                    <label for="frame-text" data-i18n="frame.text">Texte du cadre</label>
-                    <input id="frame-text" name="frame_text" type="text" maxlength="{{ max_frame_text }}"
-                      placeholder="Scannez-moi" data-i18n-placeholder="frame.placeholder" disabled>
-                  </div>
-                  <div class="field">
-                    <span id="frame-font-label" data-i18n="frame.font">Police</span>
-                    <details id="frame-font" class="frame-font-picker">
-                      <summary id="frame-font-current">DM Sans</summary>
-                      <div class="frame-font-list" role="group" aria-labelledby="frame-font-label">
-                      {% set group_labels = {
-                        'classic': 'Classiques', 'arcade': 'Arcade et BD',
-                        'handwritten': 'Manuscrites', 'decorative': 'Décoratives'
-                      } %}
-                      {% for group, fonts in frame_font_groups.items() %}
-                        <div class="frame-font-group">
-                          <p data-i18n="frame.fontGroup.{{ group }}">{{ group_labels[group] }}</p>
-                          {% for key, name in fonts.items() %}
-                            <label class="frame-font-choice">
-                              <input type="radio" name="frame_font" value="{{ key }}" aria-label="{{ name }}"{% if key == 'sans' %} checked{% endif %} disabled>
-                              <img src="{{ url_for('frame_font_sample', style=key, layout='left') }}" width="240" height="32"
-                                loading="lazy" alt="{{ name }}" aria-hidden="true">
-                            </label>
-                          {% endfor %}
+                  <div id="frame-caption-options" class="frame-caption-options" hidden>
+                    <div class="field">
+                      <label for="frame-text" data-i18n="frame.text">Texte du cadre</label>
+                      <input id="frame-text" name="frame_text" type="text" maxlength="{{ max_frame_text }}"
+                        placeholder="Scannez-moi" data-i18n-placeholder="frame.placeholder" disabled>
+                    </div>
+                    <div class="field">
+                      <span id="frame-font-label" data-i18n="frame.font">Police</span>
+                      <details id="frame-font" class="frame-font-picker">
+                        <summary id="frame-font-current">DM Sans</summary>
+                        <div class="frame-font-list" role="group" aria-labelledby="frame-font-label">
+                        {% set group_labels = {
+                          'classic': 'Classiques', 'arcade': 'Arcade et BD',
+                          'handwritten': 'Manuscrites', 'decorative': 'Décoratives'
+                        } %}
+                        {% for group, fonts in frame_font_groups.items() %}
+                          <div class="frame-font-group">
+                            <p data-i18n="frame.fontGroup.{{ group }}">{{ group_labels[group] }}</p>
+                            {% for key, name in fonts.items() %}
+                              <label class="frame-font-choice">
+                                <input type="radio" name="frame_font" value="{{ key }}" aria-label="{{ name }}"{% if key == 'sans' %} checked{% endif %} disabled>
+                                <img src="{{ url_for('frame_font_sample', style=key, layout='left') }}" width="240" height="32"
+                                  loading="lazy" alt="{{ name }}" aria-hidden="true">
+                              </label>
+                            {% endfor %}
+                          </div>
+                        {% endfor %}
                         </div>
-                      {% endfor %}
-                      </div>
-                    </details>
-                  </div>
-                  <div class="field">
-                    <label for="frame-font-file" data-i18n="frame.import">Importer une police…</label>
-                    <input id="frame-font-file" name="frame_font_file" type="file" accept=".ttf,.otf"
-                      data-max-bytes="{{ max_frame_font_bytes }}" aria-describedby="frame-font-hint" disabled>
-                    <label id="frame-custom-choice" class="frame-font-choice" hidden>
-                      <input type="radio" name="frame_font" value="custom" disabled>
-                      <span id="frame-font-filename"></span>
-                    </label>
-                    <p id="frame-font-hint" class="hint" data-i18n="frame.fontHint">
-                      TTF ou OTF, 768 Kio maximum. Disponible jusqu’au rechargement de la page.
-                    </p>
+                      </details>
+                    </div>
+                    <div class="field">
+                      <label for="frame-font-file" data-i18n="frame.import">Importer une police…</label>
+                      <input id="frame-font-file" name="frame_font_file" type="file" accept=".ttf,.otf"
+                        data-max-bytes="{{ max_frame_font_bytes }}" aria-describedby="frame-font-hint" disabled>
+                      <label id="frame-custom-choice" class="frame-font-choice" hidden>
+                        <input type="radio" name="frame_font" value="custom" disabled>
+                        <span id="frame-font-filename"></span>
+                      </label>
+                      <p id="frame-font-hint" class="hint" data-i18n="frame.fontHint">
+                        TTF ou OTF, 768 Kio maximum. Disponible jusqu’au rechargement de la page.
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </fieldset>
+              </details>
 
               <div id="saved-style-creation" hidden>
                 <button id="saved-style-new" class="secondary-button" type="button" aria-haspopup="dialog" data-i18n="styles.newButton" disabled>Enregistrer ces r&eacute;glages comme style&hellip;</button>

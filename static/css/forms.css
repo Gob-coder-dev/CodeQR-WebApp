@@ -155,7 +155,8 @@ input[type="file"] {
   overflow: hidden;
 }
 
-.advanced-options > summary {
+.advanced-options > summary,
+.option-section > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -166,14 +167,17 @@ input[type="file"] {
   list-style: none;
 }
 
-.advanced-options > summary::-webkit-details-marker {
+.advanced-options > summary::-webkit-details-marker,
+.option-section > summary::-webkit-details-marker {
   display: none;
 }
 
-.advanced-options > summary::after {
+.advanced-options > summary::after,
+.option-section > summary::after {
   content: "+";
   width: 28px;
   height: 28px;
+  flex: none;
   display: grid;
   place-items: center;
   border-radius: 999px;
@@ -183,41 +187,42 @@ input[type="file"] {
   line-height: 1;
 }
 
-.advanced-options[open] > summary::after {
+.advanced-options[open] > summary::after,
+.option-section[open] > summary::after {
   content: "-";
 }
 
 .advanced-content {
   padding: 0 14px 16px;
   display: grid;
-  gap: 18px;
+  gap: 8px;
 }
 
 .option-section {
   min-width: 0;
   margin: 0;
-  padding: 16px;
   border: 1px solid var(--line-strong);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--section);
-  display: grid;
-  gap: 14px;
 }
 
-.option-section:first-of-type {
-  margin-top: 0;
-}
-
-.option-section legend {
-  padding: 0 8px;
+.option-section > summary {
+  padding: 8px 12px;
+  border-radius: inherit;
   color: var(--primary-ink);
   font-size: 0.95rem;
-  font-weight: 800;
 }
 
-.option-section legend + .option-grid,
-.option-section legend + .field {
-  margin-top: 2px;
+.option-section[open] > summary {
+  border-radius: 12px 12px 0 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.option-section-content {
+  min-width: 0;
+  padding: 12px;
+  display: grid;
+  gap: 14px;
 }
 
 .option-grid {
@@ -237,6 +242,8 @@ input[type="file"] {
   margin-block-end: 2px;
   padding: 0;
   color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 800;
 }
 
 .shape-choices {
