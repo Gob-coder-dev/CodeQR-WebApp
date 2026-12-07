@@ -1,8 +1,13 @@
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 from decimal import Decimal
 from urllib.parse import quote, urlencode
+from uuid import NAMESPACE_URL, uuid5
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import phonenumbers
 
 from qr_code.options import QRCodeRequestError, parse_bool
 
@@ -14,13 +19,17 @@ SUPPORTED_QR_TYPES = {
     "email",
     "phone",
     "sms",
+    "whatsapp",
     "contact",
     "location",
+    "event",
 }
 WIFI_SECURITY_TYPES = {"WPA", "WEP", "nopass"}
 DECIMAL_COORDINATE = re.compile(r"[+-]?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)")
 PHONE_SEPARATORS = re.compile(r"[\s().-]+")
 PHONE_NUMBER = re.compile(r"\+?[0-9]+")
+INTERNATIONAL_PHONE_NUMBER = re.compile(r"\+[1-9][0-9]{1,14}")
+LOCAL_DATETIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}")
 EMAIL_ADDRESS = re.compile(
     r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@"
     r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
@@ -62,13 +71,19 @@ def build_qr_payload(payload) -> str:
 
     if qr_type == "phone":
         phone_number = require_value(payload, "phone_number", "Please enter a phone number.")
-        return f"tel:{normalize_phone_number(phone_number)}"
+        return f"tel:{normalize_phone_number(phone_number, payload_value(payload, 'phone_number_region'))}"
 
     if qr_type == "sms":
         return build_sms_payload(payload)
 
+    if qr_type == "whatsapp":
+        return build_whatsapp_payload(payload)
+
     if qr_type == "contact":
         return build_contact_payload(payload)
+
+    if qr_type == "event":
+        return build_event_payload(payload)
 
     return build_location_payload(payload)
 
@@ -138,7 +153,7 @@ def build_email_payload(payload) -> str:
 
 def build_sms_payload(payload) -> str:
     number = require_value(payload, "sms_number", "Please enter an SMS phone number.")
-    phone_number = normalize_phone_number(number)
+    phone_number = normalize_phone_number(number, payload_value(payload, "sms_number_region"))
     message = payload_value(payload, "sms_message")
     if not message:
         return f"sms:{phone_number}"
@@ -146,19 +161,47 @@ def build_sms_payload(payload) -> str:
     return f"sms:{phone_number}?body={quote(message, safe='')}"
 
 
+def build_whatsapp_payload(payload) -> str:
+    error = "Please enter a WhatsApp number in international format."
+    try:
+        number = normalize_phone_number(
+            payload_value(payload, "whatsapp_number"), payload_value(payload, "whatsapp_number_region"),
+        )
+    except QRCodeRequestError as exc:
+        raise QRCodeRequestError(error) from exc
+    if not INTERNATIONAL_PHONE_NUMBER.fullmatch(number):
+        raise QRCodeRequestError(error)
+
+    url = f"https://wa.me/{number[1:]}"
+    message = payload_value(payload, "whatsapp_message").replace("\r\n", "\n").replace("\r", "\n")
+    return f"{url}?text={quote(message, safe='')}" if message else url
+
+
 def validate_email_address(value: str) -> None:
     if not EMAIL_ADDRESS.fullmatch(value):
         raise QRCodeRequestError("Please enter a valid email address.")
 
 
-def normalize_phone_number(value: str) -> str:
-    """Normalize phone formatting independently of the caller's locale."""
+def normalize_phone_number(value: str, region: str = "") -> str:
+    """Use the selected numbering plan for local input."""
     number = PHONE_SEPARATORS.sub("", value)
     if not PHONE_NUMBER.fullmatch(number):
         raise QRCodeRequestError("Please enter a valid phone number.")
     if number.startswith("00") and len(number) > 2:
         return f"+{number[2:]}"
-    return number
+    if number.startswith("+") or not region:
+        return number
+
+    region = region.upper()
+    if region not in phonenumbers.SUPPORTED_REGIONS:
+        raise QRCodeRequestError("Please select a valid phone country or region.")
+    try:
+        parsed = phonenumbers.parse(number, region)
+    except phonenumbers.NumberParseException as exc:
+        raise QRCodeRequestError("Please enter a valid number for the selected country or region.") from exc
+    if phonenumbers.is_possible_number_with_reason(parsed) != phonenumbers.ValidationResult.IS_POSSIBLE:
+        raise QRCodeRequestError("Please enter a valid number for the selected country or region.")
+    return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)
 
 
 def escape_vcard_value(value: str) -> str:
@@ -202,16 +245,24 @@ def build_contact_payload(payload) -> str:
         ("contact_phone", "TEL;TYPE=CELL"),
         ("contact_email", "EMAIL;TYPE=INTERNET"),
         ("contact_url", "URL"),
+        ("contact_job_title", "TITLE"),
+        ("contact_second_phone", "TEL;TYPE=VOICE"),
     ]
     for field_name, vcard_name in optional_fields:
         value = payload_value(payload, field_name)
         if value:
-            if field_name == "contact_phone":
-                value = normalize_phone_number(value)
+            if field_name in {"contact_phone", "contact_second_phone"}:
+                value = normalize_phone_number(value, payload_value(payload, f"{field_name}_region"))
             elif field_name == "contact_email":
                 validate_email_address(value)
             lines.append(f"{vcard_name}:{escape_vcard_value(value)}")
 
+    address = [
+        payload_value(payload, f"contact_address_{part}")
+        for part in ("street", "city", "region", "postal_code", "country")
+    ]
+    if any(address):
+        lines.append("ADR:;;" + ";".join(escape_vcard_value(part) for part in address))
     lines.append("END:VCARD")
     return "\r\n".join(lines)
 
@@ -224,6 +275,70 @@ def build_location_payload(payload) -> str:
         query = urlencode({"api": 1, "destination": destination})
         return f"https://www.google.com/maps/dir/?{query}"
     return f"geo:{destination}"
+
+
+def event_datetime_to_utc(value: str, zone: ZoneInfo) -> datetime:
+    try:
+        if not LOCAL_DATETIME.fullmatch(value):
+            raise ValueError
+        local_time = datetime.fromisoformat(value)
+        # iCalendar uses the first occurrence when clocks go back.
+        utc_time = local_time.replace(tzinfo=zone).astimezone(UTC)
+        round_trip = utc_time.astimezone(zone).replace(tzinfo=None)
+    except (ValueError, OverflowError) as exc:
+        raise QRCodeRequestError("Please enter a valid event date and time.") from exc
+    if round_trip != local_time:
+        raise QRCodeRequestError("An event time does not exist in the selected time zone.")
+    return utc_time
+
+
+def build_event_payload(payload) -> str:
+    title = require_value(payload, "event_title", "Please enter an event title.")
+    try:
+        zone = ZoneInfo(payload_value(payload, "event_timezone"))
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise QRCodeRequestError("Please select a valid event time zone.") from exc
+
+    start = event_datetime_to_utc(payload_value(payload, "event_start"), zone)
+    end_value = payload_value(payload, "event_end")
+    end = event_datetime_to_utc(end_value, zone) if end_value else None
+    if end is not None and end <= start:
+        raise QRCodeRequestError("The event end must be after its start.")
+    lines = [f"DTSTART:{start.year:04d}{start:%m%dT%H%M%SZ}"]
+    if end is not None:
+        lines.append(f"DTEND:{end.year:04d}{end:%m%dT%H%M%SZ}")
+    for key, value in (
+        ("SUMMARY", title),
+        ("LOCATION", payload_value(payload, "event_location")),
+        ("DESCRIPTION", payload_value(payload, "event_description")),
+    ):
+        if value:
+            if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", value):
+                raise QRCodeRequestError("Event text contains unsupported characters.")
+            value = value.replace("\r\n", "\n").replace("\r", "\n")
+            lines.append(f"{key}:{escape_vcard_value(value)}")
+
+    # Keep the event identity stable when regenerating it with a different QR style.
+    uid = uuid5(NAMESPACE_URL, "data:text/calendar," + "\r\n".join(lines))
+    return "\r\n".join([
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//QR Code Generator//EN", "BEGIN:VEVENT",
+        f"UID:{uid}", f"DTSTAMP:{datetime.now(UTC):%Y%m%dT%H%M%SZ}",
+        *(fold_calendar_line(line) for line in lines),
+        "END:VEVENT", "END:VCALENDAR", "",
+    ])
+
+
+def fold_calendar_line(line: str) -> str:
+    parts = []
+    start = width = 0
+    for index, character in enumerate(line):
+        size = len(character.encode("utf-8"))
+        if width + size > 75:
+            parts.append(line[start:index])
+            start, width = index, 1
+        width += size
+    parts.append(line[start:])
+    return "\r\n ".join(parts)
 
 
 def validate_coordinate(value: str | float | int | None, minimum: int, maximum: int, field_name: str) -> str:

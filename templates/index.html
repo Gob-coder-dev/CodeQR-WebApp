@@ -11,6 +11,28 @@
       data-i18n-aria-label="{{ hex_key }}" autocomplete="off" spellcheck="false"{% if disabled %} disabled{% endif %}>
   </div>
 {%- endmacro %}
+{% macro phone_fields(id, name, label, label_key, required=False) -%}
+  <div class="phone-fields" data-phone-fields>
+    <label id="{{ id }}-label" for="{{ id }}" data-i18n="{{ label_key }}">{{ label }}</label>
+    <div class="phone-entry">
+      <div class="phone-region" data-flag-url="{{ url_for('emoji_image', key='FLAG') }}">
+        <label class="phone-region-label" id="{{ id }}-region-label" for="{{ id }}-region" data-i18n="phone.region">Pays ou indicatif</label>
+        <select id="{{ id }}-region" name="{{ name }}_region" aria-labelledby="{{ id }}-region-label {{ id }}-label" disabled>
+          <option value="" data-i18n="phone.noRegion">Aucun pays</option>
+        </select>
+        <span class="phone-region-face" aria-hidden="true">
+          <img alt="" width="20" height="20" hidden>
+          <span data-phone-code>Pays</span>
+        </span>
+      </div>
+      <div class="field">
+        <input id="{{ id }}" name="{{ name }}" type="tel" placeholder="+33 1 23 45 67 89"
+          data-i18n-placeholder="phone.placeholder" aria-describedby="{{ id }}-encoded"{% if required %} required{% endif %} disabled>
+      </div>
+    </div>
+    <output id="{{ id }}-encoded" class="hint" for="{{ id }} {{ id }}-region" hidden></output>
+  </div>
+{%- endmacro %}
 {% macro shape_current(choice, after_grid=False) -%}
   <p class="shape-current{% if after_grid %} shape-current--after-grid{% endif %}"
     data-i18n="{{ choice[1] }}" aria-hidden="true"{% if after_grid %} hidden{% endif %}>{{ choice[2] }}</p>
@@ -72,7 +94,7 @@
     <title>G&eacute;n&eacute;rateur de QR code personnalis&eacute; | PixelLabo</title>
     <meta
       name="description"
-      content="Cr&eacute;ez des QR codes PNG ou SVG pour liens, Wi-Fi, email, t&eacute;l&eacute;phone, SMS, contact et localisation, avec couleurs, formes, logo, correction d'erreur et marge personnalisables."
+      content="Cr&eacute;ez des QR codes PNG ou SVG personnalis&eacute;s pour vos liens, r&eacute;seaux Wi-Fi, contacts, messages WhatsApp, &eacute;v&eacute;nements et plus."
     >
     <link rel="icon" href="{{ url_for('static', filename='icon.png') }}" type="image/png" sizes="64x64">
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
@@ -106,8 +128,10 @@
                 <option value="email">Email</option>
                 <option value="phone" data-i18n="content.typePhone">T&eacute;l&eacute;phone</option>
                 <option value="sms">SMS</option>
+                <option value="whatsapp">WhatsApp</option>
                 <option value="contact">Contact</option>
                 <option value="location" data-i18n="content.typeLocation">Localisation</option>
+                <option value="event" data-i18n="content.typeEvent">&Eacute;v&eacute;nement</option>
               </select>
             </div>
 
@@ -173,21 +197,23 @@
             </div>
 
             <div id="qr-fields-phone" class="qr-type-fields" data-qr-type-fields="phone" hidden>
-              <div class="field">
-                <label for="phone-number" data-i18n="phone.number">Num&eacute;ro de t&eacute;l&eacute;phone</label>
-                <input id="phone-number" name="phone_number" type="tel" placeholder="+33 1 23 45 67 89" data-i18n-placeholder="phone.placeholder" disabled>
-              </div>
+              {{ phone_fields('phone-number', 'phone_number', 'Numéro de téléphone', 'phone.number', required=True) }}
             </div>
 
             <div id="qr-fields-sms" class="qr-type-fields" data-qr-type-fields="sms" hidden>
-              <div class="field">
-                <label for="sms-number" data-i18n="sms.number">Num&eacute;ro de t&eacute;l&eacute;phone</label>
-                <input id="sms-number" name="sms_number" type="tel" placeholder="+33 1 23 45 67 89" data-i18n-placeholder="phone.placeholder" disabled>
-              </div>
+              {{ phone_fields('sms-number', 'sms_number', 'Numéro de téléphone', 'sms.number', required=True) }}
 
               <div class="field">
                 <label for="sms-message" data-i18n="sms.message">Message</label>
                 <textarea id="sms-message" name="sms_message" rows="4" disabled></textarea>
+              </div>
+            </div>
+
+            <div class="qr-type-fields" data-qr-type-fields="whatsapp" hidden>
+              {{ phone_fields('whatsapp-number', 'whatsapp_number', 'Numéro WhatsApp', 'whatsapp.number', required=True) }}
+              <div class="field">
+                <label for="whatsapp-message" data-i18n="whatsapp.message">Message pr&eacute;rempli (facultatif)</label>
+                <textarea id="whatsapp-message" name="whatsapp_message" rows="3" disabled></textarea>
               </div>
             </div>
 
@@ -209,11 +235,6 @@
                 </div>
 
                 <div class="field">
-                  <label for="contact-phone" data-i18n="contact.phone">T&eacute;l&eacute;phone</label>
-                  <input id="contact-phone" name="contact_phone" type="tel" placeholder="+33 1 23 45 67 89" data-i18n-placeholder="phone.placeholder" disabled>
-                </div>
-
-                <div class="field">
                   <label for="contact-email">Email</label>
                   <input id="contact-email" name="contact_email" type="email" placeholder="mail@example.com" disabled>
                 </div>
@@ -223,6 +244,42 @@
                   <input id="contact-url" name="contact_url" type="url" placeholder="https://example.com" disabled>
                 </div>
               </div>
+              {{ phone_fields('contact-phone', 'contact_phone', 'Téléphone', 'contact.phone') }}
+              <details class="option-section">
+                <summary data-i18n="contact.moreDetails">Plus de détails</summary>
+                <div class="option-section-content">
+                  <div class="field">
+                    <label for="contact-job-title" data-i18n="contact.jobTitle">Poste</label>
+                    <input id="contact-job-title" name="contact_job_title" type="text" disabled>
+                  </div>
+                  {{ phone_fields('contact-second-phone', 'contact_second_phone', 'Deuxième numéro', 'contact.secondPhone') }}
+                  <fieldset class="contact-address">
+                    <legend data-i18n="contact.address">Adresse postale</legend>
+                    <div class="field">
+                      <label for="contact-street" data-i18n="contact.street">Rue</label>
+                      <input id="contact-street" name="contact_address_street" type="text" disabled>
+                    </div>
+                    <div class="option-grid">
+                      <div class="field">
+                        <label for="contact-postal-code" data-i18n="contact.postalCode">Code postal</label>
+                        <input id="contact-postal-code" name="contact_address_postal_code" type="text" disabled>
+                      </div>
+                      <div class="field">
+                        <label for="contact-city" data-i18n="contact.city">Ville</label>
+                        <input id="contact-city" name="contact_address_city" type="text" disabled>
+                      </div>
+                      <div class="field">
+                        <label for="contact-address-region" data-i18n="contact.addressRegion">Région ou État</label>
+                        <input id="contact-address-region" name="contact_address_region" type="text" disabled>
+                      </div>
+                      <div class="field">
+                        <label for="contact-country" data-i18n="contact.country">Pays</label>
+                        <input id="contact-country" name="contact_address_country" type="text" disabled>
+                      </div>
+                    </div>
+                  </fieldset>
+                </div>
+              </details>
               <div id="contact-delight" class="delight-message delight-message--inline" aria-live="polite" hidden></div>
             </div>
 
@@ -277,6 +334,40 @@
                   Carte OpenStreetMap. Les adresses françaises sont recherchées avec l’IGN, la recherche mondiale avec Photon.
                 </p>
               </div>
+            </div>
+            <div class="qr-type-fields" data-qr-type-fields="event" hidden>
+              <div class="field">
+                <label for="event-title" data-i18n="event.title">Titre de l&rsquo;&eacute;v&eacute;nement</label>
+                <input id="event-title" name="event_title" type="text" required disabled>
+              </div>
+              <div class="option-grid event-dates">
+                <div class="field">
+                  <label for="event-start" data-i18n="event.start">D&eacute;but</label>
+                  <input id="event-start" name="event_start" type="datetime-local" required disabled>
+                </div>
+                <div class="field">
+                  <label for="event-end" data-i18n="event.end">Fin (facultatif)</label>
+                  <input id="event-end" name="event_end" type="datetime-local" disabled>
+                </div>
+              </div>
+              <div class="field">
+                <label for="event-timezone" data-i18n="event.timezone">Fuseau horaire</label>
+                <select id="event-timezone" name="event_timezone" required disabled>
+                  <option value="UTC">UTC</option>
+                  {% for zone in event_timezones %}
+                  <option value="{{ zone }}">{{ zone | replace('_', ' ') | replace('/', ' / ') }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="field">
+                <label for="event-location" data-i18n="event.location">Lieu (facultatif)</label>
+                <input id="event-location" name="event_location" type="text" disabled>
+              </div>
+              <div class="field">
+                <label for="event-description" data-i18n="event.description">Description (facultatif)</label>
+                <textarea id="event-description" name="event_description" rows="3" disabled></textarea>
+              </div>
+              <p class="hint" data-i18n="event.scanHint">L&rsquo;ajout au calendrier d&eacute;pend du lecteur de QR codes utilis&eacute;.</p>
             </div>
           </fieldset>
 
@@ -671,6 +762,8 @@
     <script src="{{ url_for('static', filename='js/language.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/i18n.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/color-utils.js') }}" defer></script>
+    {# libphonenumber-js 1.13.18, MIT license alongside the bundle. #}
+    <script src="{{ url_for('static', filename='vendor/libphonenumber/libphonenumber-min.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/form-options.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/saved-styles.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/delight.js') }}" defer></script>

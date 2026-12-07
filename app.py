@@ -8,6 +8,7 @@ from http import HTTPStatus
 from pathlib import Path
 from threading import BoundedSemaphore
 from zipfile import ZipFile
+from zoneinfo import available_timezones
 
 from bootstrap import ensure_project_interpreter
 
@@ -101,6 +102,7 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
         PRIVACY_CONTACT_EMAIL=os.environ.get("PRIVACY_CONTACT_EMAIL", "").strip(),
     )
     render_slots = BoundedSemaphore(max_concurrent_renders)
+    event_timezones = sorted(available_timezones() - {"UTC"})
 
     @app.get("/")
     def index() -> str:
@@ -116,6 +118,7 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
             map_tiles=f"{MAP_TILE_ORIGIN}/{{z}}/{{x}}/{{y}}.png",
             place_search=f"{PLACE_SEARCH_ORIGIN}/api/",
             address_search=f"{ADDRESS_SEARCH_ORIGIN}/geocodage/completion/",
+            event_timezones=event_timezones,
         )
 
     @app.get("/frame-font-sample/<style>.svg")

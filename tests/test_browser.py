@@ -435,6 +435,122 @@ def test_inline_location_map_syncs_coordinates_and_generates_location_qrs(browse
 
 
 @pytest.mark.parametrize("width", [390, 1440])
+def test_whatsapp_and_event_forms_export_qr_codes(browser, app_url, width):
+    with browser.new_page(locale="fr-FR", timezone_id="Europe/Paris", viewport={"width": width, "height": 900}) as page:
+        page.goto(app_url)
+        qr_type = page.locator("#qr-type")
+        submit = page.locator("#submit-button")
+        number = page.locator("#whatsapp-number")
+        download = page.locator("#download-button")
+
+        qr_type.select_option("whatsapp")
+        number.fill("06 12 34 56 78")
+        submit.click()
+        expect(number).to_have_attribute("aria-invalid", "true")
+        page.locator("#whatsapp-number-region").select_option("FR")
+        expect(page.locator("#whatsapp-number-encoded")).to_contain_text("+33612345678")
+        page.locator("#whatsapp-message").fill("Café & thé ?")
+        submit.click()
+        expect(download).to_be_enabled()
+        with page.expect_download() as downloaded:
+            download.click()
+        with Image.open(downloaded.value.path()) as image:
+            code, = zxingcpp.read_barcodes(image.convert("RGB"), formats=zxingcpp.BarcodeFormat.QRCode)
+            assert code.text == "https://wa.me/33612345678?text=Caf%C3%A9%20%26%20th%C3%A9%20%3F"
+
+        qr_type.select_option("event")
+        expect(number).to_be_disabled()
+        expect(download).to_be_disabled()
+        expect(page.locator("#event-timezone")).to_have_value("Europe/Paris")
+        page.locator("#event-title").fill("Café à Paris")
+        page.locator("#event-start").fill("2027-07-14T18:00")
+        end = page.locator("#event-end")
+        end.fill("2027-07-14T17:00")
+        submit.click()
+        expect(end).to_have_attribute("aria-invalid", "true")
+        end.fill("2027-07-14T20:00")
+        page.locator("#event-location").fill("Paris")
+        submit.click()
+        expect(download).to_be_enabled()
+        with page.expect_download() as downloaded:
+            download.click()
+        with Image.open(downloaded.value.path()) as image:
+            code, = zxingcpp.read_barcodes(image.convert("RGB"), formats=zxingcpp.BarcodeFormat.QRCode)
+            assert b"BEGIN:VEVENT\r\n" in code.bytes
+            assert b"DTSTART:20270714T160000Z\r\nDTEND:20270714T180000Z\r\n" in code.bytes
+            assert "SUMMARY:Café à Paris\r\nLOCATION:Paris".encode("utf-8") in code.bytes
+
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_phone_sms_and_contact_share_the_country_selector(browser, app_url, width):
+    with browser.new_page(locale="fr-FR", viewport={"width": width, "height": 900}) as page:
+        page.goto(app_url)
+        qr_type = page.locator("#qr-type")
+        download = page.locator("#download-button")
+
+        def exported_payload():
+            page.locator("#submit-button").click()
+            expect(download).to_be_enabled()
+            with page.expect_download() as downloaded:
+                download.click()
+            with Image.open(downloaded.value.path()) as image:
+                code, = zxingcpp.read_barcodes(image.convert("RGB"), formats=zxingcpp.BarcodeFormat.QRCode)
+                return code.bytes.decode("utf-8")
+
+        qr_type.select_option("phone")
+        region = page.locator("#phone-number-region")
+        number = page.locator("#phone-number")
+        face = page.locator(".phone-region-face").first
+        expect(face).to_have_text("Pays")
+        region_box = region.bounding_box()
+        number_box = number.bounding_box()
+        assert abs(region_box["y"] - number_box["y"]) <= 1
+        assert region_box["width"] < number_box["width"]
+
+        page.locator("#phone-number").fill("02 1234 5678")
+        region.select_option("IT")
+        expect(region.locator('option[value="IT"]')).to_have_text("Italie 🇮🇹 (+39)")
+        expect(face).to_have_text("+39")
+        flag = face.locator("img")
+        expect(flag).to_be_visible()
+        assert flag.evaluate("(image) => image.decode().then(() => image.naturalWidth)") > 0
+        expect(page.locator("#phone-number-encoded")).to_contain_text("+390212345678")
+        assert exported_payload() == "tel:+390212345678"
+        region.select_option("")
+        expect(face).to_have_text("Pays")
+        expect(flag).to_be_hidden()
+        expect(download).to_be_disabled()
+        assert exported_payload() == "tel:0212345678"
+
+        qr_type.select_option("sms")
+        page.locator("#sms-number-region").select_option("FR")
+        page.locator("#sms-number").fill("+44 20 8366 1177")
+        expect(page.locator("#sms-number-encoded")).to_contain_text("+442083661177")
+        page.locator("#sms-message").fill("Bonjour & salut")
+        assert exported_payload() == "sms:+442083661177?body=Bonjour%20%26%20salut"
+
+        qr_type.select_option("contact")
+        page.locator("#contact-first-name").fill("Jean")
+        page.locator("#contact-last-name").fill("Dupont")
+        page.locator("#contact-phone-region").select_option("FR")
+        page.locator("#contact-phone").fill("06 12 34 56 78")
+        expect(page.locator("#contact-job-title")).to_be_hidden()
+        page.get_by_text("Plus de détails", exact=True).click()
+        page.locator("#contact-job-title").fill("Ingénieur")
+        page.locator("#contact-second-phone-region").select_option("GB")
+        page.locator("#contact-second-phone").fill("020 8366 1177")
+        page.locator("#contact-street").fill("1 rue du Port")
+        page.locator("#contact-city").fill("Paris")
+        page.locator("#contact-postal-code").fill("75001")
+        page.locator("#contact-country").fill("France")
+        payload = exported_payload()
+        assert "TEL;TYPE=CELL:+33612345678" in payload
+        assert "TEL;TYPE=VOICE:+442083661177" in payload
+        assert "TITLE:Ingénieur" in payload
+        assert "ADR:;;1 rue du Port;Paris;;75001;France" in payload
+
+
+@pytest.mark.parametrize("width", [390, 1440])
 def test_preview_does_not_move_generation_controls(browser, app_url, width):
     with browser.new_page(locale="fr-FR", viewport={"width": width, "height": 900}, reduced_motion="reduce") as page:
         page.goto(app_url)

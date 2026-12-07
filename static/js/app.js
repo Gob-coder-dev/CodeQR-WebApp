@@ -94,6 +94,7 @@ const savedStyles = QRApp.createSavedStyles({
 i18n.addApplyListener(() => {
   locationMap.updateText();
   formOptions.refreshFieldError();
+  formOptions.updatePhoneText();
   formOptions.updateLogoSizeOutput();
   logoPicker.updateSelection(formOptions.getLogoFile(), elements.logoField.files.length > 0);
   formOptions.updateReadabilityWarnings();

@@ -22,6 +22,15 @@
     transparentBackground: false,
   };
   const maxLogoBytes = 2 * 1024 * 1024;
+  const internationalPhone = /^\+[1-9][0-9]{1,14}$/;
+  const phoneRegions = new Map(libphonenumber.getCountries().map((region) => {
+    const points = Array.from(region, (letter) => letter.charCodeAt(0) + 0x1f1a5);
+    return [region, {
+      code: `+${libphonenumber.getCountryCallingCode(region)}`,
+      emoji: String.fromCodePoint(...points),
+      artwork: points.map((point) => point.toString(16)).join("-"),
+    }];
+  }));
   const contentRequirements = {
     text: {
       selector: "#text",
@@ -43,6 +52,10 @@
       selector: "#sms-number",
       message: "validation.sms",
     },
+    whatsapp: {
+      selector: "#whatsapp-number",
+      message: "validation.whatsapp",
+    },
     contact: {
       selector: "#contact-first-name",
       secondarySelector: "#contact-last-name",
@@ -53,10 +66,28 @@
       secondarySelector: "#location-longitude",
       message: "validation.location",
     },
+    event: {
+      selector: "#event-title",
+      message: "validation.eventTitle",
+    },
   };
 
   function createFormOptions({ elements, colorUtils, setStatus, translate, focusField, onLogoChange }) {
     const colorFields = colorUtils.fields;
+    const phoneFields = Array.from(elements.form.querySelectorAll("[data-phone-fields]"), (group) => ({
+      input: group.querySelector('input[type="tel"]'),
+      region: group.querySelector("select"),
+      output: group.querySelector("output"),
+      flag: group.querySelector(".phone-region img"),
+      code: group.querySelector("[data-phone-code]"),
+    }));
+    const eventStart = elements.form.querySelector("#event-start");
+    const eventEnd = elements.form.querySelector("#event-end");
+    const eventTimezone = elements.form.querySelector("#event-timezone");
+    const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (Array.from(eventTimezone.options).some((option) => option.value === browserTimezone)) {
+      eventTimezone.value = browserTimezone;
+    }
     const moduleAliases = JSON.parse(elements.form.querySelector("#module-style").dataset.moduleAliases);
     const shapePickers = elements.form.querySelectorAll(".shape-picker");
     const frame = {
@@ -127,8 +158,72 @@
       field.setAttribute("aria-invalid", "true");
       field.setAttribute("aria-describedby", [description, message.id].filter(Boolean).join(" "));
       fieldError = { field, message, description, key };
+      const details = field.closest("details");
+      if (details) {
+        details.open = true;
+      }
       focusField(field);
       return false;
+    }
+
+    function normalizePhone(input, region) {
+      const number = input.value.replace(/[\s().-]+/g, "");
+      if (!/^\+?[0-9]+$/.test(number)) {
+        return "";
+      }
+      if (number.startsWith("00") && number.length > 2) {
+        return "+" + number.slice(2);
+      }
+      if (number.startsWith("+") || !region.value) {
+        return number;
+      }
+      const parsed = libphonenumber.parsePhoneNumberFromString(number, region.value);
+      return parsed?.isPossible() ? parsed.number : "";
+    }
+
+    function updatePhoneOutput({ input, region, output }) {
+      const number = normalizePhone(input, region);
+      const isWhatsApp = input.name === "whatsapp_number";
+      const valid = isWhatsApp ? internationalPhone.test(number) : Boolean(number);
+      output.hidden = !valid;
+      output.value = valid ? translate("phone.encoded", { number }) : "";
+    }
+
+    function updatePhoneRegion({ region, flag, code }) {
+      const selected = phoneRegions.get(region.value);
+      code.textContent = selected?.code ?? translate("phone.regionShort");
+      flag.hidden = !selected;
+      if (selected) {
+        flag.src = region.parentElement.dataset.flagUrl.replace("FLAG", selected.artwork);
+      }
+    }
+
+    function updatePhoneText() {
+      const locale = document.documentElement.lang;
+      const names = new Intl.DisplayNames(locale, { type: "region" });
+      const options = Array.from(phoneRegions, ([region, { code, emoji }]) => [
+        region, `${names.of(region)} ${emoji} (${code})`,
+      ])
+        .sort((a, b) => a[1].localeCompare(b[1], locale));
+      for (const phone of phoneFields) {
+        const { region } = phone;
+        const selected = region.value;
+        region.replaceChildren(region.options[0], ...options.map(([value, name]) => new Option(name, value)));
+        region.value = selected;
+        updatePhoneRegion(phone);
+        updatePhoneOutput(phone);
+      }
+    }
+
+    for (const phone of phoneFields) {
+      phone.input.addEventListener("input", () => updatePhoneOutput(phone));
+      phone.region.addEventListener("change", () => {
+        if (fieldError?.field === phone.input) {
+          clearFieldError();
+        }
+        updatePhoneRegion(phone);
+        updatePhoneOutput(phone);
+      });
     }
 
     elements.form.addEventListener("input", (event) => {
@@ -241,6 +336,30 @@
       const primaryValue = qrType === "wifi" ? field.value : field.value.trim();
       if (!primaryValue || (secondaryField && !secondaryField.value.trim())) {
         return showFieldError(primaryValue ? secondaryField : field, requirement.message);
+      }
+
+      for (const { input, region } of phoneFields) {
+        if (!input.disabled && input.value.trim()) {
+          const number = normalizePhone(input, region);
+          if (qrType === "whatsapp" && !internationalPhone.test(number)) {
+            return showFieldError(input, "validation.whatsapp");
+          }
+          if (!number) {
+            return showFieldError(input, region.value ? "validation.phoneRegion" : "validation.invalidPhone");
+          }
+        }
+      }
+
+      if (qrType === "event") {
+        if (!eventStart.value || eventStart.validity.badInput) {
+          return showFieldError(eventStart, "validation.eventDate");
+        }
+        if (eventEnd.validity.badInput) {
+          return showFieldError(eventEnd, "validation.eventDate");
+        }
+        if (eventEnd.value && eventEnd.valueAsNumber <= eventStart.valueAsNumber) {
+          return showFieldError(eventEnd, "validation.eventEnd");
+        }
       }
 
       for (const control of elements.form.querySelectorAll('input:is([type="email"], [type="url"]):enabled')) {
@@ -418,6 +537,7 @@
       updateConditionalOptions,
       updateLogoSizeOutput,
       updateLogoFromInput,
+      updatePhoneText,
       updateQrTypeFields,
       updateReadabilityWarnings,
       validateBeforeSubmit,

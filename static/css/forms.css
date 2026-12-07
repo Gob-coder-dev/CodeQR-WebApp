@@ -231,6 +231,98 @@ input[type="file"] {
   gap: 14px;
 }
 
+.phone-fields,
+.contact-address {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.phone-fields .field {
+  min-width: 0;
+  align-content: start;
+}
+
+.phone-entry {
+  display: grid;
+  grid-template-columns: 6.25rem minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.phone-entry input {
+  min-width: 0;
+}
+
+.phone-region {
+  position: relative;
+}
+
+.phone-region-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.phone-region select {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+}
+
+.phone-region-face {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  padding: 14px 5px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: var(--ink);
+  background: var(--surface);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.phone-region-face::after {
+  content: "";
+  width: 0.4em;
+  height: 0.4em;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.phone-region select:focus-visible + .phone-region-face {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.contact-address {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.contact-address legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.event-dates .field {
+  min-width: 0;
+  align-content: start;
+}
+
+.event-dates input {
+  min-width: 0;
+}
+
 .shape-picker {
   min-width: 0;
   margin: 0;
