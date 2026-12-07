@@ -238,6 +238,20 @@
                   <input id="location-longitude" name="location_longitude" type="text" inputmode="decimal" placeholder="2.3522" disabled>
                 </div>
               </div>
+              <fieldset class="location-action">
+                <legend data-i18n="map.scanAction">Au scan</legend>
+                <div class="location-action-options">
+                  <label class="checkbox-field">
+                    <input type="radio" name="location_action" value="show" checked disabled>
+                    <span data-i18n="map.showPlace">Afficher le lieu</span>
+                  </label>
+                  <label class="checkbox-field">
+                    <input type="radio" name="location_action" value="directions" aria-describedby="location-directions-hint" disabled>
+                    <span data-i18n="map.directions">Obtenir un itin&eacute;raire</span>
+                  </label>
+                </div>
+                <p id="location-directions-hint" class="hint" data-i18n="map.directionsHint">L&rsquo;itin&eacute;raire s&rsquo;ouvrira dans Google Maps.</p>
+              </fieldset>
               <div id="location-map-picker" class="location-map-picker" hidden
                 data-map-script="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"
                 data-map-styles="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}"

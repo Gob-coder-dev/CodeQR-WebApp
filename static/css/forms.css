@@ -711,6 +711,27 @@ input[type="file"] {
   overscroll-behavior: contain;
 }
 
+.location-action {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.location-action-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.location-action-options label {
+  min-height: 32px;
+}
+
+.location-action:not(:has(input[value="directions"]:checked)) .hint {
+  display: none;
+}
+
 .location-map-picker {
   display: grid;
   min-width: 0;

@@ -325,7 +325,7 @@ def test_invalid_email_has_a_field_error_then_can_be_corrected(browser, app_url)
         expect(page.locator("#submit-button")).to_be_focused()
 
 
-def test_inline_location_map_syncs_coordinates_and_generates_geo_qr(browser, app_url):
+def test_inline_location_map_syncs_coordinates_and_generates_location_qrs(browser, app_url):
     with browser.new_page(locale="fr-FR", viewport={"width": 390, "height": 844}) as page:
         tile = io.BytesIO()
         Image.new("RGB", (256, 256), "#E5EDE5").save(tile, "PNG")
@@ -415,6 +415,23 @@ def test_inline_location_map_syncs_coordinates_and_generates_geo_qr(browser, app
         with Image.open(downloaded.value.path()) as image:
             code, = zxingcpp.read_barcodes(image.convert("RGB"), formats=zxingcpp.BarcodeFormat.QRCode)
             assert code.text == "geo:51.5055,-0.0754"
+
+        hint = page.locator("#location-directions-hint")
+        expect(hint).to_be_hidden()
+        page.locator('input[name="location_action"][value="directions"]').check()
+        expect(hint).to_be_visible()
+        expect(page.locator("#preview-outdated")).to_be_visible()
+        expect(page.locator("#download-button")).to_be_disabled()
+        expect(latitude).to_have_value("51.5055")
+        expect(longitude).to_have_value("-0.0754")
+
+        page.locator("#submit-button").click()
+        expect(page.locator("#download-button")).to_be_enabled()
+        with page.expect_download() as downloaded:
+            page.locator("#download-button").click()
+        with Image.open(downloaded.value.path()) as image:
+            code, = zxingcpp.read_barcodes(image.convert("RGB"), formats=zxingcpp.BarcodeFormat.QRCode)
+            assert code.text == "https://www.google.com/maps/dir/?api=1&destination=51.5055%2C-0.0754"
 
 
 @pytest.mark.parametrize("width", [390, 1440])

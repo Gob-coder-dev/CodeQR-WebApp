@@ -219,7 +219,11 @@ def build_contact_payload(payload) -> str:
 def build_location_payload(payload) -> str:
     latitude = validate_coordinate(payload.get("location_latitude"), -90, 90, "Latitude")
     longitude = validate_coordinate(payload.get("location_longitude"), -180, 180, "Longitude")
-    return f"geo:{latitude},{longitude}"
+    destination = f"{latitude},{longitude}"
+    if payload.get("location_action") == "directions":
+        query = urlencode({"api": 1, "destination": destination})
+        return f"https://www.google.com/maps/dir/?{query}"
+    return f"geo:{destination}"
 
 
 def validate_coordinate(value: str | float | int | None, minimum: int, maximum: int, field_name: str) -> str:
