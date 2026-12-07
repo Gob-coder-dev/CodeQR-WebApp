@@ -3,9 +3,11 @@ from __future__ import annotations
 import io
 import os
 import sys
+from functools import cache
 from http import HTTPStatus
 from pathlib import Path
 from threading import BoundedSemaphore
+from zipfile import ZipFile
 
 from bootstrap import ensure_project_interpreter
 
@@ -37,6 +39,11 @@ LEGAL_LANGUAGES = ("fr", "en", "es")
 MODULE_SAMPLE_ROWS = ("111", "101", "011")
 LINKED_SAMPLE_ROWS = ("1101", "1110", "0010", "1011")
 DETAILED_MODULE_SAMPLES = {"rounded_clusters", "faceted", "ribbon", "ellipse"}
+
+
+@cache
+def emoji_artwork(path: Path) -> ZipFile:
+    return ZipFile(path)
 
 
 def module_sample(style):
@@ -110,6 +117,14 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
         if style not in FONT_SAMPLES:
             abort(404)
         svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 32">{FONT_SAMPLES[style]}</svg>'
+        return app.response_class(svg, mimetype="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
+    @app.get("/emoji-art/<key>.svg")
+    def emoji_image(key):
+        try:
+            svg = emoji_artwork(runtime_root / "static" / "logos" / "twemoji.zip").read(f"{key}.svg")
+        except KeyError:
+            abort(404)
         return app.response_class(svg, mimetype="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
 
     @app.get("/mentions-legales", defaults={"language": "fr"})

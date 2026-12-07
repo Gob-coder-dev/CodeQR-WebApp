@@ -5,7 +5,7 @@
 {%- endmacro %}
 {% macro color_inputs(id, name, value, hex_label, hex_key, disabled=False) -%}
   <div class="color-control">
-    <input id="{{ id }}" name="{{ name }}" type="color" value="{{ value | lower }}"{% if disabled %} disabled{% endif %}>
+    <input id="{{ id }}"{% if name %} name="{{ name }}"{% else %} aria-labelledby="{{ id }}-label"{% endif %} type="color" value="{{ value | lower }}"{% if disabled %} disabled{% endif %}>
     <input id="{{ id }}-hex" class="color-hex" type="text" value="{{ value | upper }}"
       maxlength="7" pattern="#[0-9a-fA-F]{6}" aria-label="{{ hex_label }}"
       data-i18n-aria-label="{{ hex_key }}" autocomplete="off" spellcheck="false"{% if disabled %} disabled{% endif %}>
@@ -369,8 +369,48 @@
               <details class="option-section option-section--logo">
                 <summary data-i18n="logo.legend">Logo</summary>
                 <div class="option-section-content">
+                  <div class="logo-grid logo-presets" role="group" aria-label="Logos intégrés" data-i18n-aria-label="logo.catalog">
+                    {% for key, label in [
+                      ('link', 'Lien web'), ('wifi', 'Wi-Fi'), ('pin', 'Localisation'), ('mail', 'Enveloppe'),
+                      ('heart', 'Cœur'), ('globe', 'Monde'), ('home', 'Maison'), ('avatar_man', 'Avatar homme'),
+                      ('avatar_woman', 'Avatar femme'), ('music', 'Musique'), ('video', 'Vidéo'),
+                      ('cloud', 'Nuage'), ('cursor', 'Curseur'), ('phone', 'Téléphone'),
+                      ('youtube', 'YouTube'), ('instagram', 'Instagram'), ('linkedin', 'LinkedIn'),
+                      ('facebook', 'Facebook'), ('spotify', 'Spotify'), ('x', 'X (Twitter)'),
+                      ('twitter', 'Twitter (oiseau)'), ('whatsapp', 'WhatsApp'), ('tiktok', 'TikTok'),
+                      ('discord', 'Discord'), ('twitch', 'Twitch'), ('telegram', 'Telegram'),
+                      ('github', 'GitHub'), ('pinterest', 'Pinterest')
+                    ] %}
+                      <button type="button" class="logo-tile" data-logo-icon="{{ key }}" aria-pressed="false"
+                        aria-label="{{ label }}" title="{{ label }}" data-i18n-aria-label="logo.icon.{{ key }}"
+                        data-i18n-title="logo.icon.{{ key }}">
+                        <img src="{{ url_for('static', filename='logos/' ~ key ~ '.svg') }}" width="24" height="24" loading="lazy" alt="">
+                      </button>
+                    {% endfor %}
+                  </div>
+                  <div id="logo-color-options" class="field" hidden>
+                    <label id="logo-color-label" for="logo-color-mode" data-i18n="logo.color">Couleur du logo</label>
+                    <select id="logo-color-mode">
+                      <option value="original" data-i18n="logo.originalColors">Couleurs d’origine</option>
+                      <option value="solid" data-i18n="logo.solidColor">Couleur unie</option>
+                    </select>
+                    <div class="field" id="logo-solid-color" hidden>
+                      {{ color_inputs('logo-color', none, '#1268BA',
+                        'Code hexadécimal de la couleur du logo', 'logo.hexAria') }}
+                    </div>
+                  </div>
+                  <p id="logo-picker-status" class="hint" role="status"></p>
+                  <div id="selected-logo" class="selected-logo" hidden>
+                    <img id="selected-logo-preview" width="36" height="36" alt="">
+                    <p id="saved-logo-name" class="hint saved-logo-name" hidden></p>
+                    <button id="remove-logo" class="secondary-button" type="button" data-i18n="logo.remove" hidden>Retirer le logo</button>
+                  </div>
+
+                  <button type="button" class="secondary-button logo-emoji-trigger" id="open-emoji-picker"
+                    aria-haspopup="dialog" data-i18n="logo.chooseEmoji">Choisir un émoji</button>
+
                   <div class="field">
-                    <label for="logo" data-i18n="logo.label">Logo central</label>
+                    <label for="logo" data-i18n="logo.import">Importer une image</label>
                     <input
                       id="logo"
                       name="logo"
@@ -378,8 +418,6 @@
                       accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                     >
                     <p class="hint" data-i18n="logo.hint">PNG transparent conseill&eacute;. Les modules sous le logo sont nettoy&eacute;s.</p>
-                    <p id="saved-logo-name" class="hint saved-logo-name" hidden></p>
-                    <button id="remove-logo" class="secondary-button" type="button" data-i18n="logo.remove" hidden>Retirer le logo</button>
                   </div>
 
                   <div id="logo-size-field" class="field range-field" hidden>
@@ -542,6 +580,48 @@
           <div class="result-controls" hidden></div>
         </div>
       </section>
+      <dialog id="emoji-picker" class="emoji-picker" aria-labelledby="emoji-picker-title"
+        data-catalog-root="{{ url_for('static', filename='logos/') }}"
+        data-artwork-url="{{ url_for('emoji_image', key='EMOJI_KEY') }}">
+        <div class="emoji-picker-header">
+          <h2 id="emoji-picker-title" data-i18n="logo.chooseEmoji">Choisir un émoji</h2>
+          <form method="dialog">
+            <button type="submit" class="secondary-button" data-i18n="logo.close">Fermer</button>
+          </form>
+        </div>
+        <div class="emoji-filters">
+          <div class="field">
+            <label for="emoji-search" data-i18n="logo.searchEmoji">Rechercher un émoji</label>
+            <input id="emoji-search" type="search" autocomplete="off" maxlength="80" autofocus
+              placeholder="Ex. cœur, chat, 🏳️‍🌈" data-i18n-placeholder="logo.emojiExample">
+          </div>
+          <div class="field">
+            <label for="emoji-group" data-i18n="logo.emojiGroup">Catégorie</label>
+            <select id="emoji-group">
+              <option value="" data-i18n="logo.emojiAll">Toutes</option>
+              {% for group, label in [
+                (0, 'Visages et émotions'), (1, 'Personnes et gestes'), (2, 'Tons de peau et cheveux'),
+                (3, 'Animaux et nature'), (4, 'Nourriture et boissons'), (5, 'Voyages et lieux'),
+                (6, 'Activités'), (7, 'Objets'), (8, 'Symboles'), (9, 'Drapeaux')
+              ] %}
+                <option value="{{ group }}" data-i18n="logo.emojiGroup.{{ group }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="emoji-pager">
+          <p id="emoji-status" class="hint" role="status"></p>
+          <div class="emoji-page-actions">
+            <button type="button" class="secondary-button" id="emoji-previous" data-i18n="logo.previous" disabled>Précédent</button>
+            <button type="button" class="secondary-button" id="emoji-next" data-i18n="logo.next" disabled>Suivant</button>
+          </div>
+        </div>
+        <div id="emoji-results" class="logo-grid emoji-grid" role="group" aria-label="Émojis"
+          data-i18n-aria-label="logo.emojiResults"></div>
+        <p id="emoji-selection-status" class="hint" role="status"></p>
+        <p class="hint emoji-credit"><a href="https://github.com/jdecked/twemoji">Twemoji</a> ·
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+      </dialog>
     </main>
 
     <footer class="site-footer">
@@ -557,6 +637,7 @@
     <script src="{{ url_for('static', filename='js/preview.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/qr-api.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/editor-layout.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/logo-picker.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
   </body>
 </html>

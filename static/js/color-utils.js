@@ -43,6 +43,11 @@
       return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
     }
 
+    function contrastingInk(color) {
+      const midpoint = luminance(color) + 0.05;
+      return 1.05 / midpoint >= midpoint / 0.05 ? "#FFFFFF" : "#000000";
+    }
+
     function hasLowContrast() {
       const foreground = foregroundColors();
       const background = elements.backgroundColorField.disabled
@@ -112,6 +117,7 @@
     }
 
     return {
+      contrastingInk,
       fields,
       foregroundMatchesBackground,
       hasFrenchPalette,

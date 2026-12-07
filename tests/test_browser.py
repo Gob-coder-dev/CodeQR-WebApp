@@ -1,9 +1,13 @@
+import base64
 import io
 import os
 from threading import Thread
 from urllib.parse import urlsplit
+from xml.etree import ElementTree
 
 import pytest
+import resvg_py
+import zxingcpp
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 from werkzeug.serving import make_server
@@ -153,6 +157,140 @@ def test_downloaded_preview_matches_current_inputs(browser, app_url):
         page.locator("#copy-button").click()
         expect(page.locator("#status")).to_have_text("Image copied to clipboard.")
         assert page.evaluate("window.copiedImage") > 0
+
+
+def test_builtin_logo_and_emoji_export_and_preserve_preview_while_browsing(browser, app_url):
+    with browser.new_page(locale="fr-FR", viewport={"width": 390, "height": 844}, color_scheme="dark") as page:
+        page.goto(app_url)
+        payload = "https://example.org/logo"
+        page.locator("#text").fill(payload)
+        page.locator(".advanced-options > summary").click()
+        page.locator(".option-section--logo > summary").click()
+        tiles = page.locator(".logo-presets .logo-tile")
+        expect(tiles).to_have_count(28)
+        sizes = tiles.evaluate_all("(tiles) => tiles.map(tile => [tile.offsetWidth, tile.offsetHeight])")
+        assert all(w == h == sizes[0][0] and w >= 44 for w, h in sizes)
+        for label in ("LinkedIn", "Facebook", "Spotify", "X (Twitter)", "Twitter (oiseau)", "Lien web"):
+            expect(page.get_by_role("button", name=label, exact=True)).to_be_visible()
+        wifi = page.get_by_role("button", name="Wi-Fi", exact=True)
+        wifi.click()
+        expect(wifi).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#error-correction")).to_have_value("high")
+        selected_logo = page.locator("#selected-logo-preview")
+        expect(selected_logo).to_be_visible()
+        assert selected_logo.evaluate("""async (image) => {
+            await image.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = image.naturalWidth;
+            const context = canvas.getContext('2d');
+            context.drawImage(image, 0, 0);
+            const middle = Math.floor(canvas.height / 2);
+            const pixels = (x) => [...context.getImageData(x, middle, 1, 1).data];
+            return pixels(8).every(channel => channel === 255) &&
+                pixels(20).some(channel => channel < 255);
+        }""")
+        page.locator("#submit-button").click()
+        expect(page.locator("#preview-image")).to_be_visible()
+
+        with page.expect_download() as downloaded:
+            page.locator("#download-button").click()
+        with Image.open(downloaded.value.path()) as image:
+            code, = zxingcpp.read_barcodes(image.convert("RGB"), formats=zxingcpp.BarcodeFormat.QRCode)
+            assert code.text == payload
+
+        opener = page.locator("#open-emoji-picker")
+        dialog = page.locator("#emoji-picker")
+        search = dialog.locator("#emoji-search")
+        opener.click()
+        expect(search).to_be_focused()
+        expect(dialog.locator("#emoji-status")).to_contain_text("3953")
+        dialog.locator("#emoji-next").click()
+        expect(dialog.locator("#emoji-status")).to_contain_text("49")
+        search.fill("informaticienne peau legerement mate")
+        emoji = dialog.get_by_role("button", name="informaticienne\u202f: peau légèrement mate")
+        expect(emoji).to_be_visible()
+        search.press("Escape")
+        expect(dialog).to_be_hidden()
+        expect(opener).to_be_focused()
+        expect(page.locator("#download-button")).to_be_enabled()
+
+        opener.click()
+        emoji.click()
+        expect(dialog).to_be_hidden()
+        expect(wifi).to_have_attribute("aria-pressed", "false")
+        expect(page.locator("#saved-logo-name")).to_have_text("Émoji 👩🏽‍💻")
+        expect(page.locator("#preview-outdated")).to_be_visible()
+        page.locator(".option-section--format > summary").click()
+        page.locator("#output-format").select_option("svg")
+        page.locator("#submit-button").click()
+        expect(page.locator("#download-button")).to_be_enabled()
+        with page.expect_download() as downloaded:
+            page.locator("#download-button").click()
+        svg = downloaded.value.path().read_text(encoding="utf-8")
+        logo = ElementTree.fromstring(svg).find(".//{http://www.w3.org/2000/svg}image")
+        encoded = logo.get("href").split(",", 1)[1]
+        with Image.open(io.BytesIO(base64.b64decode(encoded))) as embedded:
+            rgb = embedded.convert("RGB")
+            top_edge = rgb.crop((0, 0, rgb.width, max(1, rgb.height // 16)))
+            assert top_edge.getextrema() == ((255, 255),) * 3
+        image = Image.open(io.BytesIO(resvg_py.svg_to_bytes(svg_string=svg))).convert("RGB")
+        code, = zxingcpp.read_barcodes(image, formats=zxingcpp.BarcodeFormat.QRCode)
+        assert code.text == payload
+        page.locator("#remove-logo").click()
+        expect(page.locator("#selected-logo")).to_be_hidden()
+        expect(page.locator("#error-correction")).to_have_value("medium")
+
+
+def test_solid_logo_color_survives_saved_style_and_can_revert_to_original(browser, app_url):
+    with browser.new_page(locale="fr-FR", viewport={"width": 390, "height": 844}) as page:
+        page.goto(app_url)
+        page.locator(".advanced-options > summary").click()
+        page.locator(".option-section--logo > summary").click()
+        controls = page.locator("#logo-color-options")
+        expect(controls).to_be_hidden()
+        page.get_by_role("button", name="Wi-Fi", exact=True).click()
+        expect(controls).to_be_visible()
+        mode = controls.locator("#logo-color-mode")
+        hex_code = controls.locator("#logo-color-hex")
+        mode.select_option("solid")
+        hex_code.fill("ffee33")
+        hex_code.press("Enter")
+        expect(hex_code).to_have_value("#FFEE33")
+
+        page.get_by_role("button", name="Instagram", exact=True).click()
+        expect(page.locator("#saved-logo-name")).to_have_text("Instagram")
+        expect(hex_code).to_have_value("#FFEE33")
+        selected = page.locator("#selected-logo-preview")
+
+        def badge_color():
+            return selected.evaluate("""async (image) => {
+                await image.decode();
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = image.naturalWidth;
+                const context = canvas.getContext('2d');
+                context.drawImage(image, 0, 0);
+                return [...context.getImageData(25, 128, 1, 1).data];
+            }""")
+
+        assert badge_color() == [255, 238, 51, 255]
+        page.locator("#saved-style-new").click()
+        page.locator("#saved-style-name").fill("Logo jaune")
+        page.locator("#saved-style-logo").check()
+        page.locator("#saved-style-save").click()
+        expect(page.locator("#saved-style-dialog")).to_be_hidden()
+        page.reload()
+        page.locator(".advanced-options > summary").click()
+        page.locator("#saved-style-picker > summary").click()
+        page.get_by_role("button", name="Logo jaune", exact=True).click()
+        page.locator(".option-section--logo > summary").click()
+        expect(mode).to_have_value("solid")
+        expect(hex_code).to_have_value("#FFEE33")
+        assert badge_color() == [255, 238, 51, 255]
+        custom_src = selected.get_attribute("src")
+        mode.select_option("original")
+        expect(hex_code).to_be_hidden()
+        expect(selected).not_to_have_attribute("src", custom_src)
+        assert badge_color() != [255, 238, 51, 255]
 
 
 def test_invalid_email_has_a_field_error_then_can_be_corrected(browser, app_url):

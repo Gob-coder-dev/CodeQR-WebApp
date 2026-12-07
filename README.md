@@ -14,11 +14,19 @@ The app renders the page, generates QR codes from submitted content on the serve
 - supports custom foreground, secondary, and background colors
 - supports transparent backgrounds
 - customizes module shapes and QR eye styles
-- supports central logos with cleaned QR modules underneath
+- supports built-in icons, searchable emojis, and image uploads as central logos with cleaned QR modules underneath
 - supports logo size, resolution quality, error correction, and margin size
 - displays readability warnings for risky settings
 - sanitizes the output file name automatically
 - ready for local development, Docker, and o2switch hosting
+
+The emoji picker ships the [Unicode Emoji 17.0 list](https://www.unicode.org/Public/17.0.0/emoji/emoji-test.txt)
+with French, English, and Spanish annotations from [Emojibase 17.0.0](https://emojibase.dev/docs/datasets/).
+Emoji artwork is from [Twemoji 17.0.3](https://github.com/jdecked/twemoji/releases/tag/v17.0.3),
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and is rasterized when selected.
+The [source license notices](static/logos/) ship with the assets.
+Social badges use marks from [Simple Icons 11.15.0](https://github.com/simple-icons/simple-icons/tree/11.15.0)
+on square backgrounds. Trademark terms remain with each brand.
 
 ## Tech Stack
 

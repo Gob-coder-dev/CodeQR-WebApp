@@ -63,12 +63,14 @@ const previewController = QRApp.createPreview({
 });
 const qrApi = QRApp.createQrApi({ elements });
 const editorLayout = QRApp.createEditorLayout({ elements, translate: i18n.translate });
+const logoPicker = QRApp.createLogoPicker({ i18n, colorUtils, onSelect: applyLogo });
 const formOptions = QRApp.createFormOptions({
   elements,
   colorUtils,
   setStatus: i18n.setStatus,
   translate: i18n.translate,
   focusField: editorLayout.focusField,
+  onLogoChange: logoPicker.updateSelection,
 });
 const delights = QRApp.createDelights({
   elements,
@@ -81,6 +83,7 @@ const savedStyles = QRApp.createSavedStyles({
   formOptions,
   i18n,
   onApply() {
+    logoPicker.cancelSelection();
     clearErrorStatus();
     invalidatePreview();
     delights.evaluate();
@@ -90,6 +93,7 @@ const savedStyles = QRApp.createSavedStyles({
 i18n.addApplyListener(() => {
   formOptions.refreshFieldError();
   formOptions.updateLogoSizeOutput();
+  logoPicker.updateSelection(formOptions.getLogoFile(), elements.logoField.files.length > 0);
   formOptions.updateReadabilityWarnings();
   savedStyles.updateText();
   delights.evaluate();
@@ -146,8 +150,18 @@ function clearErrorStatus() {
   }
 }
 
+function applyLogo(file) {
+  formOptions.setLogoFile(file);
+  clearErrorStatus();
+  invalidatePreview();
+  formOptions.updateReadabilityWarnings();
+  savedStyles.updateLogoAvailability();
+  savedStyles.updateSaveAvailability();
+  delights.evaluate();
+}
+
 function handleFormActivity(event) {
-  if (event.target.closest("#saved-style-dialog") || event.target === elements.filenameField) {
+  if (event.target.closest("#saved-style-dialog, #logo-color-options") || event.target === elements.filenameField) {
     return;
   }
   clearErrorStatus();
@@ -186,20 +200,19 @@ elements.logoSizeField.addEventListener("input", formOptions.updateLogoSizeOutpu
 elements.colorModeField.addEventListener("change", formOptions.updateConditionalOptions);
 elements.transparentBackgroundField.addEventListener("change", formOptions.updateConditionalOptions);
 elements.logoField.addEventListener("change", () => {
+  logoPicker.cancelSelection();
   formOptions.updateLogoFromInput();
   savedStyles.updateLogoAvailability();
 });
 elements.removeLogoButton.addEventListener("click", () => {
-  formOptions.setLogoFile(null);
-  invalidatePreview();
-  formOptions.updateReadabilityWarnings();
-  savedStyles.updateLogoAvailability();
-  savedStyles.updateSaveAvailability();
+  logoPicker.cancelSelection();
+  applyLogo(null);
   elements.logoField.focus();
 });
 elements.downloadButton.addEventListener("click", previewController.downloadCurrentPreview);
 elements.copyButton.addEventListener("click", previewController.copyCurrentPreview);
 elements.resetOptionsButton.addEventListener("click", () => {
+  logoPicker.cancelSelection();
   invalidatePreview();
   formOptions.resetAdvancedOptions();
   savedStyles.updateLogoAvailability();

@@ -55,7 +55,7 @@
     },
   };
 
-  function createFormOptions({ elements, colorUtils, setStatus, translate, focusField }) {
+  function createFormOptions({ elements, colorUtils, setStatus, translate, focusField, onLogoChange }) {
     const colorFields = colorUtils.fields;
     const moduleAliases = JSON.parse(elements.form.querySelector("#module-style").dataset.moduleAliases);
     const shapePickers = elements.form.querySelectorAll(".shape-picker");
@@ -204,6 +204,7 @@
       elements.removeLogoButton.hidden = !hasLogo;
       elements.savedLogoName.hidden = !hasLogo || elements.logoField.files.length > 0;
       elements.savedLogoName.textContent = elements.savedLogoName.hidden ? "" : logoFile.name;
+      onLogoChange(logoFile, elements.logoField.files.length > 0);
     }
 
     frame.picker.addEventListener("change", updateConditionalOptions);
