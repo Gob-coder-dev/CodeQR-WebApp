@@ -13,6 +13,10 @@
     moduleStyle: "square",
     eyeStyle: "match",
     eyeCenter: "auto",
+    frameStyle: "none",
+    frameText: "",
+    frameFont: "sans",
+    frameColor: "#25241f",
     quality: "medium",
     logoSize: "22",
     transparentBackground: false,
@@ -59,6 +63,16 @@
     };
     const moduleAliases = JSON.parse(elements.form.querySelector("#module-style").dataset.moduleAliases);
     const shapePickers = elements.form.querySelectorAll(".shape-picker");
+    const frame = {
+      picker: elements.form.querySelector("#frame-style"),
+      colorOptions: elements.form.querySelector("#frame-color-options"),
+      captionOptions: elements.form.querySelector("#frame-caption-options"),
+      upload: elements.form.querySelector("#frame-font-upload"),
+      color: elements.form.elements.namedItem("frame_color"),
+      text: elements.form.elements.namedItem("frame_text"),
+      font: elements.form.elements.namedItem("frame_font"),
+      file: elements.form.elements.namedItem("frame_font_file"),
+    };
     const optionFields = {
       outputFormat: elements.outputFormatField,
       errorCorrection: elements.errorCorrectionField,
@@ -67,6 +81,8 @@
       moduleStyle: elements.form.elements.namedItem("module_style"),
       eyeStyle: elements.form.elements.namedItem("eye_style"),
       eyeCenter: elements.form.elements.namedItem("eye_center"),
+      frameStyle: elements.form.elements.namedItem("frame_style"),
+      frameFont: frame.font,
       quality: elements.qualityField,
     };
     let logoFile = null;
@@ -164,7 +180,15 @@
 
     function updateConditionalOptions() {
       setOptionGroupVisibility(elements.secondaryColorGroup, colorUtils.usesGradientColor());
-      setOptionGroupVisibility(elements.backgroundColorGroup, !elements.transparentBackgroundField.checked);
+      setOptionGroupVisibility(
+        elements.backgroundColorGroup,
+        !elements.transparentBackgroundField.checked || optionFields.frameStyle.value !== "none",
+      );
+      const selectedFrame = frame.picker.querySelector("input:checked");
+      const hasCaption = selectedFrame.hasAttribute("data-frame-caption");
+      setOptionGroupVisibility(frame.colorOptions, selectedFrame.hasAttribute("data-frame-color"));
+      setOptionGroupVisibility(frame.captionOptions, hasCaption);
+      setOptionGroupVisibility(frame.upload, hasCaption && frame.font.value === "custom");
       const hasLogo = Boolean(logoFile);
       setOptionGroupVisibility(elements.logoSizeGroup, hasLogo);
       const correction = elements.errorCorrectionField;
@@ -177,6 +201,9 @@
       elements.savedLogoName.hidden = !hasLogo || elements.logoField.files.length > 0;
       elements.savedLogoName.textContent = elements.savedLogoName.hidden ? "" : logoFile.name;
     }
+
+    frame.picker.addEventListener("change", updateConditionalOptions);
+    frame.font.addEventListener("change", updateConditionalOptions);
 
     function getLogoFile() {
       return logoFile;
@@ -217,13 +244,14 @@
 
     function updateReadabilityWarnings() {
       const messages = [];
+      const hasFrame = optionFields.frameStyle.value !== "none";
       if (colorUtils.hasLowContrast()) {
         messages.push("readability.contrast");
       }
-      if (elements.transparentBackgroundField.checked) {
+      if (elements.transparentBackgroundField.checked && !hasFrame) {
         messages.push("readability.transparent");
       }
-      if (elements.borderSizeField.value === "small") {
+      if (elements.borderSizeField.value === "small" && !hasFrame) {
         messages.push("readability.margin");
       }
       if (!["square", "rounded", "match"].includes(optionFields.eyeStyle.value) ||
@@ -258,6 +286,16 @@
         return false;
       }
 
+      if (!frame.file.disabled && frame.text.value.trim()) {
+        const file = frame.file.files[0];
+        if (!file) {
+          return showFieldError(frame.file, "validation.frameFontRequired");
+        }
+        if (file.size > Number(frame.file.dataset.maxBytes)) {
+          return showFieldError(frame.file, "validation.frameFontSize");
+        }
+      }
+
       return validateLogo() && validateColors();
     }
 
@@ -282,7 +320,7 @@
       }
 
       if (
-        !elements.transparentBackgroundField.checked &&
+        !elements.backgroundColorField.disabled &&
         !colorUtils.syncPickerFromHex(...colorFields.backgroundColor)
       ) {
         return showFieldError(elements.backgroundHexField, "validation.backgroundHex");
@@ -301,6 +339,9 @@
       }
       options.logoSize = elements.logoSizeField.value;
       options.transparentBackground = elements.transparentBackgroundField.checked;
+      options.frameColor = frame.color.disabled ? defaultOptions.frameColor : frame.color.value;
+      options.frameText = frame.text.disabled ? defaultOptions.frameText : frame.text.value.trim();
+      options.frameFont = frame.font.disabled || frame.font.value === "custom" ? defaultOptions.frameFont : frame.font.value;
       return options;
     }
 
@@ -314,7 +355,7 @@
         if (
           key === "logoSize" ||
           (key === "foregroundColor2" && !colorUtils.usesGradientColor()) ||
-          (key === "backgroundColor" && options.transparentBackground)
+          (key === "backgroundColor" && options.transparentBackground && options.frameStyle === "none")
         ) {
           return false;
         }
@@ -335,9 +376,13 @@
         options = { ...options, eyeStyle: "square", eyeCenter: options.eyeStyle };
       }
       for (const [key, field] of Object.entries(optionFields)) {
-        const valid = Array.from(field.options ?? field).some((option) => option.value === options[key]);
+        const valid = (key !== "frameFont" || options[key] !== "custom") &&
+          Array.from(field.options ?? field).some((option) => option.value === options[key]);
         field.value = valid ? options[key] : defaultOptions[key];
       }
+      const frameColor = typeof options.frameColor === "string" ? colorUtils.normalizeHexColor(options.frameColor) : null;
+      frame.color.value = frameColor?.toLowerCase() ?? defaultOptions.frameColor;
+      frame.text.value = typeof options.frameText === "string" ? options.frameText.slice(0, frame.text.maxLength) : "";
       shapePickers.forEach(updateShapeSelection);
       for (const [key, [picker, hex]] of Object.entries(colorFields)) {
         const value = typeof options[key] === "string" ? colorUtils.normalizeHexColor(options[key]) : null;

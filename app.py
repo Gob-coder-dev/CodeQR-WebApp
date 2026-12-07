@@ -16,6 +16,8 @@ from flask import Flask, jsonify, render_template, request, send_file, send_from
 from markupsafe import Markup
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from qr_code.frame_text import FRAME_FONTS, MAX_FRAME_FONT_BYTES, MAX_FRAME_TEXT
+from qr_code.frames import DEFAULT_FRAME_COLOR, FRAME_TEMPLATES, FRAME_WIDTH, frame_sample
 from qr_code.module_patterns import MODULE_PATTERNS, pattern_sample_path
 from qr_code.options import MODULE_STYLE_ALIASES
 from qr_code.payload import build_qr_payload
@@ -51,6 +53,11 @@ FINDER_SAMPLES = {
 }
 CENTER_SAMPLES = {style: "".join(map(contour_path, parts)) for style, parts in CENTER_SHAPES.items()}
 CENTER_SUPPORT_SAMPLES = {style: contour_path(points) for style, points in CENTER_SUPPORTS.items()}
+FRAME_CHOICES = (
+    ("none", "frame.none", "Aucun cadre"),
+    *((key, f"frame.{key}", template.label) for key, template in FRAME_TEMPLATES.items()),
+)
+FRAME_SAMPLES = {style: Markup(frame_sample(template)) for style, template in FRAME_TEMPLATES.items()}
 
 
 def get_runtime_root() -> Path:
@@ -88,6 +95,9 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
             module_aliases=MODULE_STYLE_ALIASES, module_samples=MODULE_SAMPLES,
             finder_samples=FINDER_SAMPLES, center_samples=CENTER_SAMPLES,
             center_supports=CENTER_SUPPORT_SAMPLES, center_support_opacity=CENTER_SUPPORT_OPACITY,
+            frame_choices=FRAME_CHOICES, frame_templates=FRAME_TEMPLATES, frame_samples=FRAME_SAMPLES,
+            frame_width=FRAME_WIDTH, frame_fonts=FRAME_FONTS, frame_color=DEFAULT_FRAME_COLOR,
+            max_frame_text=MAX_FRAME_TEXT, max_frame_font_bytes=MAX_FRAME_FONT_BYTES,
         )
 
     @app.get("/mentions-legales", defaults={"language": "fr"})
@@ -153,6 +163,8 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
         filename = payload.get("filename", "")
         logo_upload = request.files.get("logo")
         logo_file = logo_upload.stream if logo_upload and logo_upload.filename else None
+        font_upload = request.files.get("frame_font_file")
+        frame_font_file = font_upload.stream if font_upload and font_upload.filename else None
 
         qr_payload = build_qr_payload(payload)
         image_bytes, mimetype, extension = generate_qr_file(
@@ -171,6 +183,11 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
             transparent_background=payload.get("transparent_background", ""),
             logo_size=payload.get("logo_size", ""),
             logo_file=logo_file,
+            frame_style=payload.get("frame_style", "none"),
+            frame_text=payload.get("frame_text", ""),
+            frame_font=payload.get("frame_font", "sans"),
+            frame_color=payload.get("frame_color", ""),
+            frame_font_file=frame_font_file,
         )
         download_name = build_download_name(filename, extension)
 

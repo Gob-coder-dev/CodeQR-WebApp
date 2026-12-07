@@ -46,7 +46,7 @@
 
     function hasLowContrast() {
       const foreground = foregroundColors();
-      const background = elements.transparentBackgroundField.checked
+      const background = elements.backgroundColorField.disabled
         ? "#FFFFFF"
         : readColor(elements.backgroundColorField, elements.backgroundHexField);
       if (!foreground.length || !background) {
@@ -62,7 +62,7 @@
 
     function currentColorValues() {
       const colors = foregroundColors();
-      if (!elements.transparentBackgroundField.checked) {
+      if (!elements.backgroundColorField.disabled) {
         colors.push(readColor(elements.backgroundColorField, elements.backgroundHexField));
       }
 
@@ -79,7 +79,7 @@
     }
 
     function foregroundMatchesBackground() {
-      if (elements.transparentBackgroundField.checked) {
+      if (elements.backgroundColorField.disabled) {
         return false;
       }
 

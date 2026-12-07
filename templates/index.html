@@ -22,7 +22,10 @@
     <div class="shape-choices">
       {% for value, label_key, label in (choices[1:] if text_first else choices) %}
         <label class="shape-choice" data-i18n-title="{{ label_key }}" title="{{ label }}">
-          <input type="radio" name="{{ name }}" value="{{ value }}"{% if loop.first and not text_first %} checked{% endif %}>
+          <input type="radio" name="{{ name }}" value="{{ value }}"
+            {% if loop.first and not text_first %}checked{% endif %}
+            {% if name == 'frame_style' and frame_templates[value].caption_box %}data-frame-caption{% endif %}
+            {% if name == 'frame_style' and not frame_templates[value].fixed_color %}data-frame-color{% endif %}>
           {% if name == 'module_style' %}
             <svg class="shape-illustration" viewBox="0 0 300 300" fill="currentColor" aria-hidden="true">
               {{ module_samples[value] }}
@@ -38,6 +41,9 @@
               {% endif %}
               <path d="{{ center_samples[value] }}" fill-rule="evenodd"/>
             </svg>
+          {% elif name == 'frame_style' %}
+            <svg class="shape-illustration" viewBox="0 0 {{ frame_width }} {{ frame_templates[value].height }}"
+              fill="currentColor" aria-hidden="true">{{ frame_samples[value] }}</svg>
           {% endif %}
           <span class="shape-label" data-i18n="{{ label_key }}">{{ label }}</span>
         </label>
@@ -433,6 +439,39 @@
                     disabled
                   >
                   <output id="logo-size-output" for="logo-size">22%</output>
+                </div>
+              </fieldset>
+
+              <fieldset class="option-section">
+                <legend data-i18n="frame.legend">Cadre</legend>
+                {{ shape_picker('frame-style', 'frame_style', 'frame.choices', 'Modèle', frame_choices, text_first=True) }}
+                <div id="frame-color-options" class="field" hidden>
+                  <label for="frame-color" data-i18n="frame.color">Couleur du cadre</label>
+                  <input id="frame-color" name="frame_color" type="color" value="{{ frame_color }}" disabled>
+                </div>
+                <div id="frame-caption-options" class="frame-caption-options" hidden>
+                  <div class="field">
+                    <label for="frame-text" data-i18n="frame.text">Texte du cadre</label>
+                    <input id="frame-text" name="frame_text" type="text" maxlength="{{ max_frame_text }}"
+                      placeholder="Scannez-moi" data-i18n-placeholder="frame.placeholder" disabled>
+                  </div>
+                  <div class="field">
+                    <label for="frame-font" data-i18n="frame.font">Police</label>
+                    <select id="frame-font" name="frame_font" disabled>
+                      {% for key, name in frame_fonts.items() %}
+                        <option value="{{ key }}">{{ name }}</option>
+                      {% endfor %}
+                      <option value="custom" data-i18n="frame.import">Importer une police…</option>
+                    </select>
+                  </div>
+                  <div id="frame-font-upload" class="field" hidden>
+                    <label for="frame-font-file" data-i18n="frame.file">Fichier de police</label>
+                    <input id="frame-font-file" name="frame_font_file" type="file" accept=".ttf,.otf"
+                      data-max-bytes="{{ max_frame_font_bytes }}" aria-describedby="frame-font-hint" disabled>
+                    <p id="frame-font-hint" class="hint" data-i18n="frame.fontHint">
+                      TTF ou OTF, 768 Kio maximum. Disponible jusqu’au rechargement de la page.
+                    </p>
+                  </div>
                 </div>
               </fieldset>
 

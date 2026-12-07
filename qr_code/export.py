@@ -5,11 +5,13 @@ from dataclasses import dataclass
 from typing import BinaryIO
 
 import qrcode
+import resvg_py
 from PIL import Image
 from qrcode.exceptions import DataOverflowError
 from qrcode.image.styles.colormasks import SolidFillColorMask
 from qrcode.image.styledpil import StyledPilImage
 
+from qr_code.frames import FRAME_QR_SIZE, FRAME_WIDTH, Frame
 from qr_code.module_patterns import MODULE_PATTERNS
 from qr_code.options import (
     DEFAULT_BACKGROUND_COLOR,
@@ -98,6 +100,7 @@ def prepare_qr(
     transparent_background: bool | str = False,
     logo_size: str | float | int | None = DEFAULT_LOGO_SIZE_RATIO,
     logo_file: BinaryIO | None = None,
+    framed: bool = False,
 ) -> PreparedQR:
     value = "" if text is None else str(text).strip()
     if not value:
@@ -114,7 +117,7 @@ def prepare_qr(
     foreground = normalize_hex_color(foreground_color, DEFAULT_FOREGROUND_COLOR, "QR color")
     foreground_2 = normalize_hex_color(foreground_color_2, DEFAULT_FOREGROUND_COLOR_2, "Second QR color")
     background = normalize_hex_color(background_color, DEFAULT_BACKGROUND_COLOR, "Background color")
-    transparent = parse_bool(transparent_background)
+    transparent = parse_bool(transparent_background) and not framed
     color_mode = resolve_color_mode(color_mode)
     if not transparent:
         colors = (foreground,) if color_mode == "solid" else (foreground, foreground_2)
@@ -137,6 +140,8 @@ def prepare_qr(
     eye_center = None if eye_center in {"", "auto"} else eye_center
     box_size = resolve_box_size(quality)
     border = resolve_border_size(border_size)
+    if framed:
+        border = max(border, 4)
     logo_ratio = resolve_logo_size_ratio(logo_size)
     logo = load_logo_image(logo_file)
     correction = resolve_error_correction(error_correction, has_logo=logo is not None)
@@ -169,13 +174,21 @@ def prepare_qr(
     )
 
 
-def generate_qr_svg(text: str, **options) -> bytes:
-    qr = prepare_qr(text, None, **options)
+def svg_document(width: int, height: int, content: str) -> str:
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}" role="img" aria-label="QR code">{content}</svg>'
+    )
+
+
+def generate_qr_svg(text: str, *, frame: Frame | None = None, **options) -> bytes:
+    qr = prepare_qr(text, None, framed=frame is not None, **options)
     matrix = qr.matrix
     defs, fill = svg_gradient_defs(qr.color_mode, qr.foreground, qr.foreground_2, qr.image_size)
     background = ""
     if not qr.transparent:
-        background = f'<rect width="100%" height="100%" fill="{color_to_hex(qr.background)}"/>'
+        size = qr.image_size if frame else "100%"
+        background = f'<rect width="{size}" height="{size}" fill="{color_to_hex(qr.background)}"/>'
 
     custom_finders = qr.eye_style in FINDER_SHAPES or qr.eye_center is not None
     circular_eyes = qr.eye_style == "circle" and not custom_finders
@@ -214,16 +227,20 @@ def generate_qr_svg(text: str, **options) -> bytes:
             f'href="{logo_to_data_uri(logo)}"/>'
         )
 
-    size = qr.image_size
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
-        f'viewBox="0 0 {size} {size}" role="img" aria-label="QR code">'
-        f"{defs}{background}{''.join(shapes)}{eyes}{logo_element}</svg>"
-    ).encode("utf-8")
+    content = f"{defs}{background}{''.join(shapes)}{eyes}{logo_element}"
+    if frame is None:
+        return svg_document(qr.image_size, qr.image_size, content).encode("utf-8")
+
+    width, height, x, y = frame.geometry(qr.image_size)
+    layer = frame.layer(qr.image_size, qr.background, parse_bool(options.get("transparent_background")))
+    return svg_document(width, height, f'{layer}<g transform="translate({x} {y})">{content}</g>').encode("utf-8")
 
 
-def generate_qr_png(text: str, **options) -> bytes:
-    qr = prepare_qr(text, MAX_PNG_DIMENSION, **options)
+def generate_qr_png(text: str, *, frame: Frame | None = None, **options) -> bytes:
+    max_qr_size = MAX_PNG_DIMENSION
+    if frame:
+        max_qr_size = MAX_PNG_DIMENSION * FRAME_QR_SIZE // max(FRAME_WIDTH, frame.template.height)
+    qr = prepare_qr(text, max_qr_size, framed=frame is not None, **options)
     custom_finders = qr.eye_style in FINDER_SHAPES or qr.eye_center is not None
     circular_eyes = qr.eye_style == "circle" and not custom_finders
     decorative_eyes = qr.eye_style in DECORATIVE_SHAPES and not custom_finders
@@ -247,6 +264,16 @@ def generate_qr_png(text: str, **options) -> bytes:
     output = colorize_qr(mask, qr.color_mode, qr.foreground, qr.foreground_2, qr.background, qr.transparent)
     if qr.logo is not None:
         output = paste_logo(output, *qr.logo)
+
+    if frame:
+        width, height, x, y = frame.geometry(qr.image_size)
+        transparent = parse_bool(options.get("transparent_background"))
+        layer = frame.layer(qr.image_size, qr.background, transparent)
+        raster = resvg_py.svg_to_bytes(svg_string=svg_document(width, height, layer), skip_system_fonts=True)
+        with Image.open(io.BytesIO(raster)) as frame_image:
+            canvas = frame_image.convert("RGBA" if transparent else "RGB")
+        canvas.paste(output, (x, y))
+        output = canvas
 
     buffer = io.BytesIO()
     output.save(buffer, format="PNG")

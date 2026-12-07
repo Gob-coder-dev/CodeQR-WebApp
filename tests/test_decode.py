@@ -7,6 +7,8 @@ import zxingcpp
 from PIL import Image
 
 from qr_code.export import prepare_qr
+from qr_code.frame_text import FONT_PATH
+from qr_code.frames import FRAME_TEMPLATES
 from qr_code.module_patterns import MODULE_PATTERNS
 from qr_code.options import MAX_PNG_DIMENSION
 from qr_code.payload import build_qr_payload
@@ -25,6 +27,55 @@ def open_qr(text, output_format, quality="medium", **options):
 def assert_decodes(image, text):
     results = zxingcpp.read_barcodes(image, formats=zxingcpp.BarcodeFormat.QRCode)
     assert results and results[0].bytes == text.encode("utf-8")
+
+
+@pytest.mark.parametrize("output_format", ["png", "svg"])
+@pytest.mark.parametrize("frame_style", FRAME_TEMPLATES)
+def test_framed_qr_decodes_with_logo_and_small_margin(output_format, frame_style):
+    logo = io.BytesIO()
+    Image.new("RGB", (56, 56), "#35ac62").save(logo, format="PNG")
+    logo.seek(0)
+    text = "https://example.org/audit"
+    image = open_qr(
+        text, output_format, quality="low", frame_style=frame_style, frame_text="Café à 5 €",
+        border_size="small", module_style="swirl", logo_file=logo, logo_size=25,
+    )
+    assert (image.height > image.width) == bool(FRAME_TEMPLATES[frame_style].caption_box)
+    assert_decodes(image, text)
+
+
+def test_imported_font_matches_in_png_and_svg_and_keeps_quiet_zone():
+    text = "https://example.org/audit"
+    options = dict(
+        frame_style="bubble", frame_text="Rendez-vous à 18 h", frame_color="#164659",
+        transparent_background=True, quality="low", border_size="small",
+    )
+    default_svg, _, _ = generate_qr_file(text, output_format="svg", **options)
+    files = []
+    for output_format in ("png", "svg"):
+        with (FONT_PATH / "DM-Serif-Text.ttf").open("rb") as font:
+            data, _, _ = generate_qr_file(
+                text, output_format=output_format, frame_font="custom", frame_font_file=font, **options,
+            )
+        files.append(data)
+    png, svg = files
+    assert svg != default_svg
+    assert b"<text" not in svg and b"@font-face" not in svg
+    assert "Rendez-vous".encode() not in svg
+    png = Image.open(io.BytesIO(png)).convert("RGBA")
+    svg_raster = Image.open(io.BytesIO(resvg_py.svg_to_bytes(svg_string=svg.decode()))).convert("RGBA")
+    assert png.getpixel((0, 0))[3] == 0
+    caption_area = (0, 0, png.width, png.width // 8)
+    assert png.crop(caption_area).tobytes() == svg_raster.crop(caption_area).tobytes()
+    matrix = prepare_qr(text, None, framed=True, quality="low", border_size="small").matrix
+    assert matrix.border == 4
+    qr_size = (matrix.modules_count + 2 * matrix.border) * matrix.box_size
+    frame = FRAME_TEMPLATES["bubble"]
+    x, y = round(18 * qr_size / 300), round(frame.qr_top * qr_size / 300)
+    assert png.getpixel((x + qr_size // 2, y + 39)) == (255, 255, 255, 255)
+    white = Image.new("RGBA", png.size, "white")
+    white.alpha_composite(png)
+    assert_decodes(white.convert("RGB"), text)
 
 
 @pytest.mark.parametrize("output_format", ["png", "svg"])

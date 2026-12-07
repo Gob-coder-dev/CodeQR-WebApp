@@ -196,12 +196,15 @@ Advanced options include:
 - transparent background
 - module and eye shapes
 - central logo
+- optional frames, with caption text, a color picker on customizable templates, and built-in or imported fonts
 
 The readability panel gives non-blocking warnings about low contrast, transparency, small margins, decorative finder patterns, and large logos. A four-module margin is the default. The editor defaults to "Match modules when compatible", which follows the square and rounded module styles and uses square finders for other styles. Several decorative finder styles change the center of each finder while keeping its square outline.
 
 Module styles include individual shapes and patterns that join across neighboring cells, such as Volutes, facets, ribbons, and linked ellipses. Saved Sculpted and Arabesque module styles load as Volutes, Notched squares as Classic, and Fine dots as Dots. Choose the finder outline and center independently. The automatic center uses the outline's matching preset. The renderer keeps logos centered where space permits. It can move or size them down near the center to keep finder, alignment, and other function patterns clear. Logo exports use high error correction.
 
 PNG exports are capped at 4,096 pixels per side. Logos must be PNG, JPEG, or WebP, fit within 4,096 pixels per side and 8 megapixels, and occupy at most 2 MiB. For phone, SMS, and contact numbers, use an explicit international prefix to generate an internationally dialable number. Local numbers keep their local digits regardless of the interface language.
+
+The editor defaults to no frame. Framed exports keep a solid QR background and at least four modules of quiet zone. Transparency applies outside the frame. Captions support up to 64 characters. Imported TTF and OTF fonts are available until the page reloads and use at most 768 KiB per file. Styles saved while using an imported font use DM Sans when applied. The SVG export draws captions as paths. The bundled fonts and their licenses are in `qr_code/fonts/`.
 
 ## Frontend Notes
 
@@ -261,6 +264,7 @@ It accepts form data or JSON. Common fields include:
 - `transparent_background`
 - `logo`
 - `logo_size`
+- `frame_style`, `frame_text`, `frame_color`, `frame_font` and the optional multipart `frame_font_file`
 
 The endpoint returns an image attachment with either `image/png` or `image/svg+xml` and sends `Cache-Control: no-store`. Without JavaScript, the text form posts directly to the endpoint and downloads the attachment. Invalid inputs return a JSON error with HTTP `400`. Waitress can reject oversized requests before Flask handles them.
 

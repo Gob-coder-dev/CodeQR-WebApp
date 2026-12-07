@@ -336,6 +336,23 @@ input[type="file"] {
   height: 32px;
 }
 
+#frame-style .shape-illustration {
+  width: 34px;
+  height: 34px;
+}
+
+#frame-color {
+  width: 72px;
+  min-height: 44px;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.frame-caption-options:not([hidden]) {
+  display: grid;
+  gap: 12px;
+}
+
 .reset-row {
   display: flex;
   flex-wrap: wrap;

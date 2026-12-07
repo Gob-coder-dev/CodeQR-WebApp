@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw
 
 import app
 from app import MAX_REQUEST_BYTES, create_app
+from qr_code.frame_text import MAX_FRAME_FONT_BYTES
 
 
 def build_logo_file() -> io.BytesIO:
@@ -19,6 +20,22 @@ def build_logo_file() -> io.BytesIO:
     logo.save(logo_file, format="PNG")
     logo_file.seek(0)
     return logo_file
+
+
+@pytest.mark.parametrize("font,error", [
+    (None, "Choose a TTF or OTF font for the frame."),
+    (b"not a font", "Frame font must be a valid TTF or OTF file."),
+    (b"\x00\x01\x00\x00", "Frame font must be a valid TTF or OTF file."),
+    (b"0" * (MAX_FRAME_FONT_BYTES + 1), "Frame font must be 768 KiB or smaller."),
+], ids=["missing", "invalid", "truncated", "oversized"])
+def test_frame_font_upload_validation(font, error):
+    client = create_app().test_client()
+    data = {"text": "QR demo", "frame_style": "top", "frame_text": "Scan", "frame_font": "custom"}
+    if font is not None:
+        data["frame_font_file"] = (io.BytesIO(font), "type.ttf")
+    result = client.post("/api/qr-code", data=data)
+    assert result.status_code == 400
+    assert result.get_json() == {"error": error}
 
 
 def test_index_page_renders():

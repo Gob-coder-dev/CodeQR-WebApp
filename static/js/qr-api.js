@@ -14,11 +14,23 @@
     "Content is too long for the selected QR code settings.": "backend.capacity",
     "Logo dimensions must fit within 4096 pixels per side and 8 megapixels.": "backend.logoDimensions",
     "Logo must be a valid PNG, JPEG, or WebP image.": "backend.logoFormat",
+    "Choose a TTF or OTF font for the frame.": "validation.frameFontRequired",
+    "Frame font must be 768 KiB or smaller.": "validation.frameFontSize",
+    "Frame font must be a valid TTF or OTF file.": "backend.frameFontFormat",
+    "The selected font cannot draw some characters in the frame text.": "backend.frameFontGlyphs",
+    "The selected font is too complex for the frame text.": "backend.frameFontComplexity",
+    "Frame text must be 64 characters or fewer.": "backend.frameTextLength",
+    "Selected QR frame is not supported.": "backend.invalidFrame",
+    "Selected frame font is not supported.": "backend.invalidFrameFont",
+    "Frame color must be a hexadecimal color.": "backend.invalidFrameColor",
   };
 
   function createQrApi({ elements }) {
     async function generateQrCode(signal, logoFile) {
       const formData = new FormData(elements.form);
+      if (!formData.get("frame_text")?.trim()) {
+        formData.delete("frame_font_file");
+      }
       if (logoFile) {
         formData.set("logo", logoFile);
       } else {

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import BinaryIO
 
 from qr_code.export import generate_qr_png, generate_qr_svg
+from qr_code.frames import prepare_frame
 from qr_code.options import (
     DEFAULT_BACKGROUND_COLOR,
     DEFAULT_BORDER_SIZE,
@@ -81,11 +82,17 @@ def generate_qr_file(
     transparent_background: bool | str = False,
     logo_size: str | float | int | None = DEFAULT_LOGO_SIZE_RATIO,
     logo_file: BinaryIO | None = None,
+    frame_style: str = "none",
+    frame_text: str = "",
+    frame_font: str = "sans",
+    frame_color: str = "",
+    frame_font_file: BinaryIO | None = None,
 ) -> tuple[bytes, str, str]:
     file_format = resolve_output_format(output_format)
     generator = generate_qr_svg if file_format == "svg" else generate_qr_png
     file_bytes = generator(
         text,
+        frame=prepare_frame(frame_style, frame_text, frame_font, frame_color, frame_font_file),
         foreground_color=foreground_color,
         foreground_color_2=foreground_color_2,
         background_color=background_color,
