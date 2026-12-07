@@ -129,7 +129,7 @@ def load_frame_font(style: str, upload: BinaryIO | None):
     return hb.Font(face)
 
 
-def caption_svg(raw_text, font_style, upload, box, fill, *, align_left=False):
+def caption_svg(raw_text, font_style, upload, box, fill, *, align_left=False, font_size=29):
     caption = normalize("NFC", " ".join(str(raw_text or "").split()))
     if not caption:
         return ""
@@ -170,7 +170,7 @@ def caption_svg(raw_text, font_style, upload, box, fill, *, align_left=False):
     if not glyphs.commands or right <= left or top <= bottom:
         raise QRCodeRequestError(MISSING_GLYPH)
     x, y, width, height = box
-    scale = min(29 / font.face.upem, width / (right - left), height / (top - bottom))
+    scale = min(font_size / font.face.upem, width / (right - left), height / (top - bottom))
     origin_x = x - scale * left
     if not align_left:
         origin_x += (width - scale * (right - left)) / 2

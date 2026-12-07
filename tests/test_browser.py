@@ -10,6 +10,7 @@ from werkzeug.serving import make_server
 
 from app import create_app
 from qr_code.frame_text import FONT_PATH, FRAME_FONTS
+from qr_code.frames import FRAME_TEMPLATES
 
 pytestmark = pytest.mark.skipif(os.environ.get("QR_BROWSER_TESTS") != "1", reason="Browser tests are opt-in")
 
@@ -45,15 +46,22 @@ def test_frames_show_their_available_options_and_export_an_imported_font(browser
         font = page.locator("#frame-font")
         upload = page.locator("#frame-font-file")
         expect(no_frame).to_be_checked()
+        expect(frames.locator(".shape-choices input")).to_have_count(len(FRAME_TEMPLATES))
         expect(color).to_be_hidden()
         expect(caption).to_be_hidden()
-        frames.get_by_role("radio", name="Liseré").check()
+        frames.get_by_role("radio", name="Liseré", exact=True).check()
         expect(color).to_be_visible()
         expect(color_hex).to_be_visible()
         expect(caption).to_be_hidden()
         frames.get_by_role("radio", name="Ticket kraft").check()
         expect(color).to_be_hidden()
         expect(color_hex).to_be_hidden()
+        expect(caption).to_be_visible()
+        frames.get_by_role("radio", name="Ballons multicolores").check()
+        expect(color).to_be_hidden()
+        expect(caption).to_be_visible()
+        frames.get_by_role("radio", name="Ballons unis").check()
+        expect(color).to_be_visible()
         expect(caption).to_be_visible()
         frames.get_by_role("radio", name="Bandeau bas").check()
         expect(color).to_be_visible()

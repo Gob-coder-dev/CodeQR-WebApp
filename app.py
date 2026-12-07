@@ -17,7 +17,7 @@ from markupsafe import Markup
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from qr_code.frame_text import FRAME_FONT_GROUPS, FRAME_FONTS, MAX_FRAME_FONT_BYTES, MAX_FRAME_TEXT, caption_svg
-from qr_code.frames import DEFAULT_FRAME_COLOR, FRAME_TEMPLATES, FRAME_WIDTH, frame_sample
+from qr_code.frames import DEFAULT_FRAME_COLOR, FRAME_TEMPLATES, frame_sample
 from qr_code.module_patterns import MODULE_PATTERNS, pattern_sample_path
 from qr_code.options import MODULE_STYLE_ALIASES
 from qr_code.payload import build_qr_payload
@@ -100,7 +100,7 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
             finder_samples=FINDER_SAMPLES, center_samples=CENTER_SAMPLES,
             center_supports=CENTER_SUPPORT_SAMPLES, center_support_opacity=CENTER_SUPPORT_OPACITY,
             frame_choices=FRAME_CHOICES, frame_templates=FRAME_TEMPLATES, frame_samples=FRAME_SAMPLES,
-            frame_width=FRAME_WIDTH, frame_font_groups=FRAME_FONT_GROUPS,
+            frame_font_groups=FRAME_FONT_GROUPS,
             frame_color=DEFAULT_FRAME_COLOR,
             max_frame_text=MAX_FRAME_TEXT, max_frame_font_bytes=MAX_FRAME_FONT_BYTES,
         )

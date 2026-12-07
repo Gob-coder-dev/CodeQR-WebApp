@@ -50,7 +50,7 @@
               <path d="{{ center_samples[value] }}" fill-rule="evenodd"/>
             </svg>
           {% elif name == 'frame_style' %}
-            <svg class="shape-illustration" viewBox="0 0 {{ frame_width }} {{ frame_templates[value].height }}"
+            <svg class="shape-illustration" viewBox="0 0 {{ frame_templates[value].width }} {{ frame_templates[value].height }}"
               fill="currentColor" aria-hidden="true">{{ frame_samples[value] }}</svg>
           {% endif %}
           <span class="shape-label" data-i18n="{{ label_key }}">{{ label }}</span>

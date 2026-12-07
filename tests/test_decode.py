@@ -40,8 +40,24 @@ def test_framed_qr_decodes_with_logo_and_small_margin(output_format, frame_style
         text, output_format, quality="low", frame_style=frame_style, frame_text="Café à 5 €",
         border_size="small", module_style="swirl", logo_file=logo, logo_size=25,
     )
-    assert (image.height > image.width) == bool(FRAME_TEMPLATES[frame_style].caption_box)
+    template = FRAME_TEMPLATES[frame_style]
+    assert image.height == pytest.approx(image.width * template.height / template.width, abs=1.5)
     assert_decodes(image, text)
+
+
+def test_party_palette_is_fixed_and_single_color_balloons_use_the_requested_color():
+    options = dict(output_format="svg", frame_color="#118A61")
+    party, _, _ = generate_qr_file("QR demo", frame_style="party", **options)
+    balloons, _, _ = generate_qr_file("QR demo", frame_style="balloons", **options)
+    assert b"#118A61" not in party
+    assert all(color in party for color in (b"#F06E78", b"#F8B84E", b"#63BFAB"))
+    assert balloons.count(b'fill="#118A61"') >= 7
+
+
+def test_wide_frame_respects_png_dimension_limit():
+    image = open_qr("a" * 2500, "png", quality="very_high", frame_style="side_label", error_correction="low")
+    assert image.width > image.height
+    assert image.width <= MAX_PNG_DIMENSION
 
 
 @pytest.mark.parametrize("frame_font", FRAME_FONTS)

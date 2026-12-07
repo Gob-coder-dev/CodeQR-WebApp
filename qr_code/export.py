@@ -11,7 +11,7 @@ from qrcode.exceptions import DataOverflowError
 from qrcode.image.styles.colormasks import SolidFillColorMask
 from qrcode.image.styledpil import StyledPilImage
 
-from qr_code.frames import FRAME_QR_SIZE, FRAME_WIDTH, Frame
+from qr_code.frames import FRAME_QR_SIZE, Frame
 from qr_code.module_patterns import MODULE_PATTERNS
 from qr_code.options import (
     DEFAULT_BACKGROUND_COLOR,
@@ -239,7 +239,7 @@ def generate_qr_svg(text: str, *, frame: Frame | None = None, **options) -> byte
 def generate_qr_png(text: str, *, frame: Frame | None = None, **options) -> bytes:
     max_qr_size = MAX_PNG_DIMENSION
     if frame:
-        max_qr_size = MAX_PNG_DIMENSION * FRAME_QR_SIZE // max(FRAME_WIDTH, frame.template.height)
+        max_qr_size = MAX_PNG_DIMENSION * FRAME_QR_SIZE // max(frame.template.width, frame.template.height)
     qr = prepare_qr(text, max_qr_size, framed=frame is not None, **options)
     custom_finders = qr.eye_style in FINDER_SHAPES or qr.eye_center is not None
     circular_eyes = qr.eye_style == "circle" and not custom_finders
