@@ -10,12 +10,65 @@ import uharfbuzz as hb
 from qr_code.options import QRCodeRequestError
 
 
-FRAME_FONTS = {
-    "sans": "DM Sans",
-    "serif": "DM Serif Text",
-    "mono": "IBM Plex Mono",
-    "display": "Archivo Black",
+FRAME_FONT_GROUPS = {
+    "classic": {
+        "sans": "DM Sans",
+        "serif": "DM Serif Text",
+        "mono": "IBM Plex Mono",
+        "space_grotesk": "Space Grotesk",
+        "playfair_display": "Playfair Display",
+        "inter": "Inter",
+        "montserrat": "Montserrat",
+        "outfit": "Outfit",
+        "libre_baskerville": "Libre Baskerville",
+        "lora": "Lora",
+        "instrument_sans": "Instrument Sans",
+        "public_sans": "Public Sans",
+    },
+    "arcade": {
+        "bangers": "Bangers",
+        "lilita_one": "Lilita One",
+        "fredoka": "Fredoka",
+        "rubik_bubbles": "Rubik Bubbles",
+        "press_start_2p": "Press Start 2P",
+        "titan_one": "Titan One",
+        "chango": "Chango",
+        "bubblegum_sans": "Bubblegum Sans",
+        "modak": "Modak",
+        "baloo_2": "Baloo 2",
+        "dynapuff": "DynaPuff",
+        "silkscreen": "Silkscreen",
+        "pixelify_sans": "Pixelify Sans",
+        "rubik_mono_one": "Rubik Mono One",
+        "black_ops_one": "Black Ops One",
+        "bungee": "Bungee",
+        "freckle_face": "Freckle Face",
+    },
+    "handwritten": {
+        "patrick_hand": "Patrick Hand",
+        "pacifico": "Pacifico",
+        "caveat": "Caveat",
+        "kalam": "Kalam",
+        "dancing_script": "Dancing Script",
+        "courgette": "Courgette",
+        "oleo_script": "Oleo Script",
+        "great_vibes": "Great Vibes",
+        "marck_script": "Marck Script",
+    },
+    "decorative": {
+        "display": "Archivo Black",
+        "rye": "Rye",
+        "monoton": "Monoton",
+        "cinzel_decorative": "Cinzel Decorative",
+        "righteous": "Righteous",
+        "bree_serif": "Bree Serif",
+        "fascinate_inline": "Fascinate Inline",
+        "lobster_two": "Lobster Two",
+        "bungee_inline": "Bungee Inline",
+        "boogaloo": "Boogaloo",
+    },
 }
+FRAME_FONTS = {style: name for group in FRAME_FONT_GROUPS.values() for style, name in group.items()}
 MAX_FRAME_TEXT = 64
 MAX_FRAME_FONT_BYTES = 768 * 1024
 MAX_CAPTION_PATH_COMMANDS = 25_000
@@ -76,7 +129,7 @@ def load_frame_font(style: str, upload: BinaryIO | None):
     return hb.Font(face)
 
 
-def caption_svg(raw_text, font_style, upload, box, fill):
+def caption_svg(raw_text, font_style, upload, box, fill, *, align_left=False):
     caption = normalize("NFC", " ".join(str(raw_text or "").split()))
     if not caption:
         return ""
@@ -118,7 +171,9 @@ def caption_svg(raw_text, font_style, upload, box, fill):
         raise QRCodeRequestError(MISSING_GLYPH)
     x, y, width, height = box
     scale = min(29 / font.face.upem, width / (right - left), height / (top - bottom))
-    origin_x = x + (width - scale * (left + right)) / 2
+    origin_x = x - scale * left
+    if not align_left:
+        origin_x += (width - scale * (right - left)) / 2
     origin_y = y + (height + scale * (top + bottom)) / 2
     path = "".join(glyphs.commands)
     return (

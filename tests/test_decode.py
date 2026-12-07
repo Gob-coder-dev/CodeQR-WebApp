@@ -7,7 +7,7 @@ import zxingcpp
 from PIL import Image
 
 from qr_code.export import prepare_qr
-from qr_code.frame_text import FONT_PATH
+from qr_code.frame_text import FONT_PATH, FRAME_FONTS
 from qr_code.frames import FRAME_TEMPLATES
 from qr_code.module_patterns import MODULE_PATTERNS
 from qr_code.options import MAX_PNG_DIMENSION
@@ -41,6 +41,17 @@ def test_framed_qr_decodes_with_logo_and_small_margin(output_format, frame_style
         border_size="small", module_style="swirl", logo_file=logo, logo_size=25,
     )
     assert (image.height > image.width) == bool(FRAME_TEMPLATES[frame_style].caption_box)
+    assert_decodes(image, text)
+
+
+@pytest.mark.parametrize("frame_font", FRAME_FONTS)
+def test_builtin_frame_fonts_render_accented_captions(frame_font):
+    text = "https://example.org/audit"
+    options = dict(output_format="svg", frame_style="bottom", frame_font=frame_font, quality="low")
+    blank, _, _ = generate_qr_file(text, **options)
+    caption, _, _ = generate_qr_file(text, frame_text="À Noël, café à 5 € — Niño", **options)
+    assert caption.count(b"<path") == blank.count(b"<path") + 1
+    image = Image.open(io.BytesIO(resvg_py.svg_to_bytes(svg_string=caption.decode()))).convert("RGB")
     assert_decodes(image, text)
 
 

@@ -9,7 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 from werkzeug.serving import make_server
 
 from app import create_app
-from qr_code.frame_text import FONT_PATH
+from qr_code.frame_text import FONT_PATH, FRAME_FONTS
 
 pytestmark = pytest.mark.skipif(os.environ.get("QR_BROWSER_TESTS") != "1", reason="Browser tests are opt-in")
 
@@ -32,13 +32,15 @@ def app_url():
     server.server_close()
 
 
-def test_frames_show_their_available_options_and_export_an_imported_font(browser, app_url):
-    with browser.new_page(locale="fr-FR", viewport={"width": 390, "height": 844}) as page:
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_frames_show_their_available_options_and_export_an_imported_font(browser, app_url, theme):
+    with browser.new_page(locale="fr-FR", color_scheme=theme, viewport={"width": 390, "height": 844}) as page:
         page.goto(app_url)
         page.locator(".advanced-options > summary").click()
         frames = page.locator("#frame-style")
         no_frame = frames.get_by_role("radio", name="Aucun cadre")
         color = page.locator("#frame-color")
+        color_hex = page.locator("#frame-color-hex")
         caption = page.locator("#frame-text")
         font = page.locator("#frame-font")
         upload = page.locator("#frame-font-file")
@@ -47,16 +49,34 @@ def test_frames_show_their_available_options_and_export_an_imported_font(browser
         expect(caption).to_be_hidden()
         frames.get_by_role("radio", name="Liseré").check()
         expect(color).to_be_visible()
+        expect(color_hex).to_be_visible()
         expect(caption).to_be_hidden()
         frames.get_by_role("radio", name="Ticket kraft").check()
         expect(color).to_be_hidden()
+        expect(color_hex).to_be_hidden()
         expect(caption).to_be_visible()
         frames.get_by_role("radio", name="Bandeau bas").check()
         expect(color).to_be_visible()
+        expect(font.locator("input[type=radio]")).to_have_count(len(FRAME_FONTS))
+        expect(font.locator("img")).to_have_count(len(FRAME_FONTS))
+        font.locator("summary").click()
+        font.get_by_role("radio", name="Titan One").check()
+        expect(font.locator("summary")).to_have_text("Titan One")
+        sample = font.locator('img[src*="/titan_one.svg"]')
+        expect(sample).to_be_visible()
+        expect(sample).to_have_js_property("complete", True)
+        assert sample.evaluate("(image) => image.naturalWidth > 0 && image.getBoundingClientRect().width === 160")
+        expect(sample).to_have_css("filter", "invert(1)" if theme == "dark" else "none")
+        font.locator("summary").click()
+        color.fill("#174470")
+        expect(color_hex).to_have_value("#174470")
+        color_hex.fill("21604c")
         caption.fill("Menu du jour")
-        font.select_option("custom")
+        expect(color).to_have_value("#21604c")
+        expect(color_hex).to_have_value("#21604C")
         expect(upload).to_be_visible()
         upload.set_input_files(FONT_PATH / "IBM-Plex-Mono.ttf")
+        expect(page.locator('#frame-custom-choice input')).to_be_checked()
         page.locator("#text").fill("https://example.org/menu")
         page.locator("#output-format").select_option("svg")
         page.locator("#submit-button").click()
@@ -65,9 +85,11 @@ def test_frames_show_their_available_options_and_export_an_imported_font(browser
             page.locator("#download-button").click()
         svg = downloaded.value.path().read_text(encoding="utf-8")
         assert "<text" not in svg and "scale(" in svg
+        assert 'fill="#21604C"' in svg
         page.locator("#reset-options").click()
         expect(no_frame).to_be_checked()
         expect(upload).to_be_hidden()
+        expect(color_hex).to_have_value("#25241F")
         expect(page.locator("#preview-outdated")).to_be_visible()
         page.reload()
         assert upload.evaluate("(field) => field.files.length") == 0

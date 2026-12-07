@@ -22,6 +22,8 @@ const elements = {
   foregroundHex2Field: document.querySelector("#foreground-color-2-hex"),
   backgroundColorField: document.querySelector("#background-color"),
   backgroundHexField: document.querySelector("#background-color-hex"),
+  frameColorField: document.querySelector("#frame-color"),
+  frameHexField: document.querySelector("#frame-color-hex"),
   secondaryColorGroup: document.querySelector("#secondary-color-field"),
   backgroundColorGroup: document.querySelector("#background-color-field"),
   transparentBackgroundField: document.querySelector("#transparent-background"),
@@ -169,37 +171,17 @@ elements.qrTypeField.addEventListener("change", () => {
   delights.evaluate();
 });
 elements.wifiSecurityField.addEventListener("change", formOptions.updateQrTypeFields);
-elements.foregroundColorField.addEventListener("input", () => {
-  colorUtils.syncHexFromPicker(elements.foregroundColorField, elements.foregroundHexField);
-});
-elements.foregroundColor2Field.addEventListener("input", () => {
-  colorUtils.syncHexFromPicker(elements.foregroundColor2Field, elements.foregroundHex2Field);
-});
-elements.backgroundColorField.addEventListener("input", () => {
-  colorUtils.syncHexFromPicker(elements.backgroundColorField, elements.backgroundHexField);
-});
+for (const [picker, hex] of Object.values(colorUtils.fields)) {
+  picker.addEventListener("input", () => colorUtils.syncHexFromPicker(picker, hex));
+  picker.addEventListener("change", delights.evaluate);
+  picker.addEventListener("blur", delights.evaluate);
+  hex.addEventListener("change", delights.evaluate);
+  hex.addEventListener("blur", () => {
+    colorUtils.syncPickerFromHex(picker, hex);
+    delights.evaluate();
+  });
+}
 elements.filenameField.addEventListener("input", delights.evaluate);
-elements.foregroundHexField.addEventListener("blur", () => {
-  colorUtils.syncPickerFromHex(elements.foregroundColorField, elements.foregroundHexField);
-  delights.evaluate();
-});
-elements.foregroundHex2Field.addEventListener("blur", () => {
-  colorUtils.syncPickerFromHex(elements.foregroundColor2Field, elements.foregroundHex2Field);
-  delights.evaluate();
-});
-elements.backgroundHexField.addEventListener("blur", () => {
-  colorUtils.syncPickerFromHex(elements.backgroundColorField, elements.backgroundHexField);
-  delights.evaluate();
-});
-elements.foregroundColorField.addEventListener("change", delights.evaluate);
-elements.foregroundColor2Field.addEventListener("change", delights.evaluate);
-elements.backgroundColorField.addEventListener("change", delights.evaluate);
-elements.foregroundHexField.addEventListener("change", delights.evaluate);
-elements.foregroundHex2Field.addEventListener("change", delights.evaluate);
-elements.backgroundHexField.addEventListener("change", delights.evaluate);
-elements.foregroundColorField.addEventListener("blur", delights.evaluate);
-elements.foregroundColor2Field.addEventListener("blur", delights.evaluate);
-elements.backgroundColorField.addEventListener("blur", delights.evaluate);
 elements.logoSizeField.addEventListener("input", formOptions.updateLogoSizeOutput);
 elements.colorModeField.addEventListener("change", formOptions.updateConditionalOptions);
 elements.transparentBackgroundField.addEventListener("change", formOptions.updateConditionalOptions);

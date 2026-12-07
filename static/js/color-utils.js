@@ -4,14 +4,13 @@
   const hexColorPattern = /^#[0-9a-fA-F]{6}$/;
 
   function createColorUtils({ elements }) {
-    const colorControls = new Set([
-      elements.foregroundColorField,
-      elements.foregroundHexField,
-      elements.foregroundColor2Field,
-      elements.foregroundHex2Field,
-      elements.backgroundColorField,
-      elements.backgroundHexField,
-    ]);
+    const fields = {
+      foregroundColor: [elements.foregroundColorField, elements.foregroundHexField, "validation.foregroundHex"],
+      foregroundColor2: [elements.foregroundColor2Field, elements.foregroundHex2Field, "validation.secondaryHex"],
+      backgroundColor: [elements.backgroundColorField, elements.backgroundHexField, "validation.backgroundHex"],
+      frameColor: [elements.frameColorField, elements.frameHexField, "backend.invalidFrameColor"],
+    };
+    const colorControls = new Set(Object.values(fields).flatMap(([picker, hex]) => [picker, hex]));
 
     function normalizeHexColor(value) {
       const trimmedValue = (value || "").trim();
@@ -113,6 +112,7 @@
     }
 
     return {
+      fields,
       foregroundMatchesBackground,
       hasFrenchPalette,
       hasLowContrast,

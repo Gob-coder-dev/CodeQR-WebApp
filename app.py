@@ -12,11 +12,11 @@ from bootstrap import ensure_project_interpreter
 if __name__ == "__main__":
     ensure_project_interpreter()
 
-from flask import Flask, jsonify, render_template, request, send_file, send_from_directory
+from flask import Flask, abort, jsonify, render_template, request, send_file, send_from_directory
 from markupsafe import Markup
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from qr_code.frame_text import FRAME_FONTS, MAX_FRAME_FONT_BYTES, MAX_FRAME_TEXT
+from qr_code.frame_text import FRAME_FONT_GROUPS, FRAME_FONTS, MAX_FRAME_FONT_BYTES, MAX_FRAME_TEXT, caption_svg
 from qr_code.frames import DEFAULT_FRAME_COLOR, FRAME_TEMPLATES, FRAME_WIDTH, frame_sample
 from qr_code.module_patterns import MODULE_PATTERNS, pattern_sample_path
 from qr_code.options import MODULE_STYLE_ALIASES
@@ -58,6 +58,10 @@ FRAME_CHOICES = (
     *((key, f"frame.{key}", template.label) for key, template in FRAME_TEMPLATES.items()),
 )
 FRAME_SAMPLES = {style: Markup(frame_sample(template)) for style, template in FRAME_TEMPLATES.items()}
+FONT_SAMPLES = {
+    key: caption_svg(name, key, None, (1, 0, 238, 32), "#222222", align_left=True)
+    for key, name in FRAME_FONTS.items()
+}
 
 
 def get_runtime_root() -> Path:
@@ -96,9 +100,17 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
             finder_samples=FINDER_SAMPLES, center_samples=CENTER_SAMPLES,
             center_supports=CENTER_SUPPORT_SAMPLES, center_support_opacity=CENTER_SUPPORT_OPACITY,
             frame_choices=FRAME_CHOICES, frame_templates=FRAME_TEMPLATES, frame_samples=FRAME_SAMPLES,
-            frame_width=FRAME_WIDTH, frame_fonts=FRAME_FONTS, frame_color=DEFAULT_FRAME_COLOR,
+            frame_width=FRAME_WIDTH, frame_font_groups=FRAME_FONT_GROUPS,
+            frame_color=DEFAULT_FRAME_COLOR,
             max_frame_text=MAX_FRAME_TEXT, max_frame_font_bytes=MAX_FRAME_FONT_BYTES,
         )
+
+    @app.get("/frame-font-sample/<style>.svg")
+    def frame_font_sample(style):
+        if style not in FONT_SAMPLES:
+            abort(404)
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 32">{FONT_SAMPLES[style]}</svg>'
+        return app.response_class(svg, mimetype="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
 
     @app.get("/mentions-legales", defaults={"language": "fr"})
     @app.get("/mentions-legales/<any(en,es):language>")

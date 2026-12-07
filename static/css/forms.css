@@ -341,16 +341,75 @@ input[type="file"] {
   height: 34px;
 }
 
-#frame-color {
-  width: 72px;
-  min-height: 44px;
-  padding: 4px;
-  cursor: pointer;
-}
-
 .frame-caption-options:not([hidden]) {
   display: grid;
   gap: 12px;
+}
+
+.frame-font-picker {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.frame-font-picker summary {
+  padding: 10px 12px;
+  min-block-size: 44px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.frame-font-list {
+  max-block-size: 300px;
+  overflow: auto;
+  padding: 0 8px 8px;
+}
+
+.frame-font-group p {
+  margin: 8px 4px 2px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.frame-font-choice:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 4px 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.frame-font-choice:has(input:checked) {
+  background: var(--accent-soft);
+  border-radius: 6px;
+}
+
+.frame-font-choice input[type="radio"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.frame-font-choice img {
+  width: min(100%, 160px);
+  min-width: 0;
+  height: auto;
+  color: #222222;
+}
+
+:root[data-theme="dark"] .frame-font-choice img {
+  filter: invert(1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .frame-font-choice img {
+    filter: invert(1);
+  }
 }
 
 .reset-row {

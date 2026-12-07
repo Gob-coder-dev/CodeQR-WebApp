@@ -56,19 +56,17 @@
   };
 
   function createFormOptions({ elements, colorUtils, setStatus, translate, focusField }) {
-    const colorFields = {
-      foregroundColor: [elements.foregroundColorField, elements.foregroundHexField],
-      foregroundColor2: [elements.foregroundColor2Field, elements.foregroundHex2Field],
-      backgroundColor: [elements.backgroundColorField, elements.backgroundHexField],
-    };
+    const colorFields = colorUtils.fields;
     const moduleAliases = JSON.parse(elements.form.querySelector("#module-style").dataset.moduleAliases);
     const shapePickers = elements.form.querySelectorAll(".shape-picker");
     const frame = {
       picker: elements.form.querySelector("#frame-style"),
       colorOptions: elements.form.querySelector("#frame-color-options"),
       captionOptions: elements.form.querySelector("#frame-caption-options"),
-      upload: elements.form.querySelector("#frame-font-upload"),
-      color: elements.form.elements.namedItem("frame_color"),
+      fontPicker: elements.form.querySelector("#frame-font"),
+      currentFont: elements.form.querySelector("#frame-font-current"),
+      customChoice: elements.form.querySelector("#frame-custom-choice"),
+      fontFilename: elements.form.querySelector("#frame-font-filename"),
       text: elements.form.elements.namedItem("frame_text"),
       font: elements.form.elements.namedItem("frame_font"),
       file: elements.form.elements.namedItem("frame_font_file"),
@@ -188,7 +186,13 @@
       const hasCaption = selectedFrame.hasAttribute("data-frame-caption");
       setOptionGroupVisibility(frame.colorOptions, selectedFrame.hasAttribute("data-frame-color"));
       setOptionGroupVisibility(frame.captionOptions, hasCaption);
-      setOptionGroupVisibility(frame.upload, hasCaption && frame.font.value === "custom");
+      const imported = frame.file.files[0];
+      setOptionGroupVisibility(frame.customChoice, hasCaption && Boolean(imported));
+      frame.fontFilename.textContent = imported?.name ?? "";
+      const selectedFont = Array.from(frame.font).find((option) => option.checked);
+      frame.currentFont.textContent = selectedFont?.value === "custom"
+        ? imported?.name ?? "DM Sans"
+        : selectedFont?.getAttribute("aria-label") ?? "DM Sans";
       const hasLogo = Boolean(logoFile);
       setOptionGroupVisibility(elements.logoSizeGroup, hasLogo);
       const correction = elements.errorCorrectionField;
@@ -203,7 +207,12 @@
     }
 
     frame.picker.addEventListener("change", updateConditionalOptions);
-    frame.font.addEventListener("change", updateConditionalOptions);
+    frame.fontPicker.addEventListener("change", updateConditionalOptions);
+    frame.customChoice.addEventListener("change", updateConditionalOptions);
+    frame.file.addEventListener("change", () => {
+      frame.font.value = frame.file.files.length ? "custom" : defaultOptions.frameFont;
+      updateConditionalOptions();
+    });
 
     function getLogoFile() {
       return logoFile;
@@ -286,7 +295,7 @@
         return false;
       }
 
-      if (!frame.file.disabled && frame.text.value.trim()) {
+      if (!frame.file.disabled && frame.font.value === "custom" && frame.text.value.trim()) {
         const file = frame.file.files[0];
         if (!file) {
           return showFieldError(frame.file, "validation.frameFontRequired");
@@ -308,22 +317,10 @@
     }
 
     function validateColors() {
-      if (!colorUtils.syncPickerFromHex(...colorFields.foregroundColor)) {
-        return showFieldError(elements.foregroundHexField, "validation.foregroundHex");
-      }
-
-      if (
-        colorUtils.usesGradientColor() &&
-        !colorUtils.syncPickerFromHex(...colorFields.foregroundColor2)
-      ) {
-        return showFieldError(elements.foregroundHex2Field, "validation.secondaryHex");
-      }
-
-      if (
-        !elements.backgroundColorField.disabled &&
-        !colorUtils.syncPickerFromHex(...colorFields.backgroundColor)
-      ) {
-        return showFieldError(elements.backgroundHexField, "validation.backgroundHex");
+      for (const [picker, hex, error] of Object.values(colorFields)) {
+        if (!picker.disabled && !colorUtils.syncPickerFromHex(picker, hex)) {
+          return showFieldError(hex, error);
+        }
       }
 
       return true;
@@ -339,9 +336,11 @@
       }
       options.logoSize = elements.logoSizeField.value;
       options.transparentBackground = elements.transparentBackgroundField.checked;
-      options.frameColor = frame.color.disabled ? defaultOptions.frameColor : frame.color.value;
+      if (elements.frameColorField.disabled) {
+        options.frameColor = defaultOptions.frameColor.toUpperCase();
+      }
       options.frameText = frame.text.disabled ? defaultOptions.frameText : frame.text.value.trim();
-      options.frameFont = frame.font.disabled || frame.font.value === "custom" ? defaultOptions.frameFont : frame.font.value;
+      options.frameFont = frame.text.disabled || frame.font.value === "custom" ? defaultOptions.frameFont : frame.font.value;
       return options;
     }
 
@@ -380,8 +379,6 @@
           Array.from(field.options ?? field).some((option) => option.value === options[key]);
         field.value = valid ? options[key] : defaultOptions[key];
       }
-      const frameColor = typeof options.frameColor === "string" ? colorUtils.normalizeHexColor(options.frameColor) : null;
-      frame.color.value = frameColor?.toLowerCase() ?? defaultOptions.frameColor;
       frame.text.value = typeof options.frameText === "string" ? options.frameText.slice(0, frame.text.maxLength) : "";
       shapePickers.forEach(updateShapeSelection);
       for (const [key, [picker, hex]] of Object.entries(colorFields)) {

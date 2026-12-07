@@ -3,6 +3,14 @@
     data-fr="{{ url_for('legal_page') }}" data-en="{{ url_for('legal_page', language='en') }}"
     data-es="{{ url_for('legal_page', language='es') }}">{{ text }}</a>
 {%- endmacro %}
+{% macro color_inputs(id, name, value, hex_label, hex_key, disabled=False) -%}
+  <div class="color-control">
+    <input id="{{ id }}" name="{{ name }}" type="color" value="{{ value | lower }}"{% if disabled %} disabled{% endif %}>
+    <input id="{{ id }}-hex" class="color-hex" type="text" value="{{ value | upper }}"
+      maxlength="7" pattern="#[0-9a-fA-F]{6}" aria-label="{{ hex_label }}"
+      data-i18n-aria-label="{{ hex_key }}" autocomplete="off" spellcheck="false"{% if disabled %} disabled{% endif %}>
+  </div>
+{%- endmacro %}
 {% macro shape_current(choice, after_grid=False) -%}
   <p class="shape-current{% if after_grid %} shape-current--after-grid{% endif %}"
     data-i18n="{{ choice[1] }}" aria-hidden="true"{% if after_grid %} hidden{% endif %}>{{ choice[2] }}</p>
@@ -319,76 +327,20 @@
                 <div class="option-grid">
                   <div class="field color-field">
                     <label for="foreground-color" data-i18n="colors.foreground">Couleur du QR code</label>
-                    <div class="color-control">
-                      <input
-                        id="foreground-color"
-                        name="foreground_color"
-                        type="color"
-                        value="#000000"
-                      >
-                      <input
-                        id="foreground-color-hex"
-                        class="color-hex"
-                        type="text"
-                        value="#000000"
-                        maxlength="7"
-                        pattern="#[0-9a-fA-F]{6}"
-                        aria-label="Code hexad&eacute;cimal de la couleur du QR code"
-                        data-i18n-aria-label="colors.foregroundHexAria"
-                        autocomplete="off"
-                        spellcheck="false"
-                      >
-                    </div>
+                    {{ color_inputs('foreground-color', 'foreground_color', '#000000',
+                      'Code hexadécimal de la couleur du QR code', 'colors.foregroundHexAria') }}
                   </div>
 
                   <div id="secondary-color-field" class="field color-field" hidden>
                     <label for="foreground-color-2" data-i18n="colors.secondary">Couleur secondaire du QR code</label>
-                    <div class="color-control">
-                      <input
-                        id="foreground-color-2"
-                        name="foreground_color_2"
-                        type="color"
-                        value="#0f766e"
-                        disabled
-                      >
-                      <input
-                        id="foreground-color-2-hex"
-                        class="color-hex"
-                        type="text"
-                        value="#0F766E"
-                        maxlength="7"
-                        pattern="#[0-9a-fA-F]{6}"
-                        aria-label="Code hexad&eacute;cimal de la couleur secondaire"
-                        data-i18n-aria-label="colors.secondaryHexAria"
-                        autocomplete="off"
-                        spellcheck="false"
-                        disabled
-                      >
-                    </div>
+                    {{ color_inputs('foreground-color-2', 'foreground_color_2', '#0F766E',
+                      'Code hexadécimal de la couleur secondaire', 'colors.secondaryHexAria', disabled=True) }}
                   </div>
 
                   <div id="background-color-field" class="field color-field">
                     <label for="background-color" data-i18n="colors.background">Couleur du fond</label>
-                    <div class="color-control">
-                      <input
-                        id="background-color"
-                        name="background_color"
-                        type="color"
-                        value="#ffffff"
-                      >
-                      <input
-                        id="background-color-hex"
-                        class="color-hex"
-                        type="text"
-                        value="#FFFFFF"
-                        maxlength="7"
-                        pattern="#[0-9a-fA-F]{6}"
-                        aria-label="Code hexad&eacute;cimal de la couleur du fond"
-                        data-i18n-aria-label="colors.backgroundHexAria"
-                        autocomplete="off"
-                        spellcheck="false"
-                      >
-                    </div>
+                    {{ color_inputs('background-color', 'background_color', '#FFFFFF',
+                      'Code hexadécimal de la couleur du fond', 'colors.backgroundHexAria') }}
                   </div>
                 </div>
 
@@ -445,9 +397,10 @@
               <fieldset class="option-section">
                 <legend data-i18n="frame.legend">Cadre</legend>
                 {{ shape_picker('frame-style', 'frame_style', 'frame.choices', 'Modèle', frame_choices, text_first=True) }}
-                <div id="frame-color-options" class="field" hidden>
+                <div id="frame-color-options" class="field color-field" hidden>
                   <label for="frame-color" data-i18n="frame.color">Couleur du cadre</label>
-                  <input id="frame-color" name="frame_color" type="color" value="{{ frame_color }}" disabled>
+                  {{ color_inputs('frame-color', 'frame_color', frame_color,
+                    'Code hexadécimal de la couleur du cadre', 'frame.hexAria', disabled=True) }}
                 </div>
                 <div id="frame-caption-options" class="frame-caption-options" hidden>
                   <div class="field">
@@ -456,18 +409,37 @@
                       placeholder="Scannez-moi" data-i18n-placeholder="frame.placeholder" disabled>
                   </div>
                   <div class="field">
-                    <label for="frame-font" data-i18n="frame.font">Police</label>
-                    <select id="frame-font" name="frame_font" disabled>
-                      {% for key, name in frame_fonts.items() %}
-                        <option value="{{ key }}">{{ name }}</option>
+                    <span id="frame-font-label" data-i18n="frame.font">Police</span>
+                    <details id="frame-font" class="frame-font-picker">
+                      <summary id="frame-font-current">DM Sans</summary>
+                      <div class="frame-font-list" role="group" aria-labelledby="frame-font-label">
+                      {% set group_labels = {
+                        'classic': 'Classiques', 'arcade': 'Arcade et BD',
+                        'handwritten': 'Manuscrites', 'decorative': 'Décoratives'
+                      } %}
+                      {% for group, fonts in frame_font_groups.items() %}
+                        <div class="frame-font-group">
+                          <p data-i18n="frame.fontGroup.{{ group }}">{{ group_labels[group] }}</p>
+                          {% for key, name in fonts.items() %}
+                            <label class="frame-font-choice">
+                              <input type="radio" name="frame_font" value="{{ key }}" aria-label="{{ name }}"{% if key == 'sans' %} checked{% endif %} disabled>
+                              <img src="{{ url_for('frame_font_sample', style=key, layout='left') }}" width="240" height="32"
+                                loading="lazy" alt="{{ name }}" aria-hidden="true">
+                            </label>
+                          {% endfor %}
+                        </div>
                       {% endfor %}
-                      <option value="custom" data-i18n="frame.import">Importer une police…</option>
-                    </select>
+                      </div>
+                    </details>
                   </div>
-                  <div id="frame-font-upload" class="field" hidden>
-                    <label for="frame-font-file" data-i18n="frame.file">Fichier de police</label>
+                  <div class="field">
+                    <label for="frame-font-file" data-i18n="frame.import">Importer une police…</label>
                     <input id="frame-font-file" name="frame_font_file" type="file" accept=".ttf,.otf"
                       data-max-bytes="{{ max_frame_font_bytes }}" aria-describedby="frame-font-hint" disabled>
+                    <label id="frame-custom-choice" class="frame-font-choice" hidden>
+                      <input type="radio" name="frame_font" value="custom" disabled>
+                      <span id="frame-font-filename"></span>
+                    </label>
                     <p id="frame-font-hint" class="hint" data-i18n="frame.fontHint">
                       TTF ou OTF, 768 Kio maximum. Disponible jusqu’au rechargement de la page.
                     </p>

@@ -28,7 +28,7 @@
   function createQrApi({ elements }) {
     async function generateQrCode(signal, logoFile) {
       const formData = new FormData(elements.form);
-      if (!formData.get("frame_text")?.trim()) {
+      if (formData.get("frame_font") !== "custom" || !formData.get("frame_text")?.trim()) {
         formData.delete("frame_font_file");
       }
       if (logoFile) {
