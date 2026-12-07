@@ -111,6 +111,17 @@ def test_frames_show_their_available_options_and_export_an_imported_font(browser
 
 def test_downloaded_preview_matches_current_inputs(browser, app_url):
     with browser.new_page(locale="en-US", viewport={"width": 390, "height": 844}) as page:
+        page.add_init_script("""(() => {
+          // Exercise browsers that preserve Content-Type parameters in a response blob.
+          const readBlob = Response.prototype.blob;
+          Response.prototype.blob = async function () {
+            const blob = await readBlob.call(this);
+            if (blob.type.startsWith('image/svg+xml')) {
+              return new Blob([blob], { type: 'image/svg+xml; charset=utf-8' });
+            }
+            return blob;
+          };
+        })();""")
         page.goto(app_url)
         expect(page.locator('#eye-style input[value="match"]')).to_be_checked()
         page.locator("#text").fill("First preview")
@@ -140,6 +151,7 @@ def test_downloaded_preview_matches_current_inputs(browser, app_url):
         with page.expect_download() as downloaded:
             page.locator("#download-button").click()
         assert downloaded.value.suggested_filename == "qr-code.svg"
+        assert downloaded.value.path().read_bytes().startswith(b"<svg")
 
         page.locator("#filename").fill("Mon QR: visite.png")
         expect(preview).to_be_visible()
@@ -150,13 +162,14 @@ def test_downloaded_preview_matches_current_inputs(browser, app_url):
         page.evaluate("""() => {
           Object.defineProperty(navigator, 'clipboard', { value: {
             async write(items) {
-              window.copiedImage = (await items[0].getType('image/png')).size;
+              const png = await items[0].getType('image/png');
+              window.copiedImage = [...new Uint8Array(await png.slice(0, 8).arrayBuffer())];
             },
           } });
         }""")
         page.locator("#copy-button").click()
         expect(page.locator("#status")).to_have_text("Image copied to clipboard.")
-        assert page.evaluate("window.copiedImage") > 0
+        assert page.evaluate("window.copiedImage") == [137, 80, 78, 71, 13, 10, 26, 10]
 
 
 def test_builtin_logo_and_emoji_export_and_preserve_preview_while_browsing(browser, app_url):

@@ -2,8 +2,12 @@
 (function () {
   const app = window.QRApp || (window.QRApp = {});
 
+  function isSvg(mimeType) {
+    return mimeType.split(";", 1)[0].trim().toLowerCase() === "image/svg+xml";
+  }
+
   function downloadName(value, mimeType) {
-    const extension = mimeType === "image/svg+xml" ? "svg" : "png";
+    const extension = isSvg(mimeType) ? "svg" : "png";
     const sanitized = value.trim()
       .replace(/\.(png|svg)$/i, "")
       .replace(/[<>:"/\\|?*\x00-\x1F\s]+/g, "-")
@@ -120,7 +124,7 @@
 
       try {
         const blob =
-          preview.blob.type === "image/svg+xml"
+          isSvg(preview.blob.type)
             ? await convertSvgBlobToPng(preview.blob)
             : preview.blob;
 
