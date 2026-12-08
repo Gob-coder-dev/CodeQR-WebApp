@@ -169,6 +169,11 @@
 
         setLanguageMenuOpen(false);
       });
+      document.addEventListener("focusin", (event) => {
+        if (!languageMenu.hidden && event.target !== languageButton && !languageMenu.contains(event.target)) {
+          setLanguageMenuOpen(false);
+        }
+      });
       document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && !languageMenu.hidden) {
           const focusWasInMenu = languageMenu.contains(document.activeElement);

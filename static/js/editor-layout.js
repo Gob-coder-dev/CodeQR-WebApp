@@ -2,44 +2,36 @@
 (function () {
   const app = window.QRApp || (window.QRApp = {});
 
-  function createEditorLayout({ elements, translate }) {
-    const { form, submitButton } = elements;
+  function createEditorLayout({ elements }) {
+    const { form, submitButton, previewImage } = elements;
     const workspace = form.closest(".workspace");
-    const advanced = form.querySelector(".advanced-options");
-    const technicalFields = advanced.querySelector(".option-section--format");
-    const technicalSummary = technicalFields.querySelector("summary");
-    const formatGrid = technicalFields.querySelector(".option-grid");
-    const exportFields = [...formatGrid.querySelectorAll(".export-field")];
-    const filename = workspace.querySelector(".filename-field");
     const previewActions = workspace.querySelector(".preview-actions");
-    const exportOptions = workspace.querySelector(".export-options");
-    const resultBody = exportOptions.parentElement;
+    const previewTitle = workspace.querySelector("#preview-title");
+    const exportOptions = form.querySelector(".export-options");
+    const resultBody = workspace.querySelector(".result-body");
     const resultControls = workspace.querySelector(".result-controls");
     const desktop = window.matchMedia("(min-width: 901px)");
+    resultBody.append(exportOptions);
+
     function focusField(field) {
       for (let parent = field.parentElement; parent; parent = parent.parentElement) {
         if (parent instanceof HTMLDetailsElement) {
           parent.open = true;
         }
       }
-      field.focus();
+      field.focus({ preventScroll: true });
+      field.closest(".field").scrollIntoView({ block: "nearest" });
     }
 
     function updateLayout() {
       const isDesktop = desktop.matches;
       const focused = document.activeElement;
-      exportOptions.hidden = resultControls.hidden = !isDesktop;
-      const summaryKey = isDesktop ? "editor.technical" : "advanced.formatLegend";
-      technicalSummary.dataset.i18n = summaryKey;
-      technicalSummary.textContent = translate(summaryKey);
+      resultControls.hidden = !isDesktop;
 
       if (isDesktop) {
-        exportOptions.querySelector(".export-fields").append(...exportFields, filename);
         resultControls.append(submitButton, previewActions);
       } else {
-        formatGrid.prepend(...exportFields);
-        resultBody.prepend(previewActions);
-        resultBody.insertBefore(filename, exportOptions);
+        resultBody.insertBefore(previewActions, exportOptions);
         form.append(submitButton);
       }
       if (focused !== document.body && document.activeElement !== focused && focused.getClientRects().length) {
@@ -60,8 +52,17 @@
     return {
       exportOptions,
       focusField,
-      revealPreview() {
-        resultBody.scrollTop = 0;
+      revealPreview(submitFocus) {
+        if (desktop.matches) {
+          resultBody.scrollTop = 0;
+        } else if (document.activeElement === submitFocus) {
+          const image = previewImage.getBoundingClientRect();
+          const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+          if (image.top < 0 || image.bottom > viewportHeight) {
+            previewTitle.focus({ preventScroll: true });
+            previewTitle.scrollIntoView();
+          }
+        }
       },
     };
   }

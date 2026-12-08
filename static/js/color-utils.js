@@ -82,21 +82,6 @@
       return hasWhite && hasRed && hasBlue;
     }
 
-    function foregroundMatchesBackground() {
-      if (elements.backgroundColorField.disabled) {
-        return false;
-      }
-
-      const foregroundColor = normalizeHexColor(
-        elements.foregroundHexField.value || elements.foregroundColorField.value,
-      );
-      const backgroundColor = normalizeHexColor(
-        elements.backgroundHexField.value || elements.backgroundColorField.value,
-      );
-
-      return Boolean(foregroundColor) && Boolean(backgroundColor) && foregroundColor === backgroundColor;
-    }
-
     function isColorControl(control) {
       return colorControls.has(control);
     }
@@ -119,7 +104,6 @@
     return {
       contrastingInk,
       fields,
-      foregroundMatchesBackground,
       hasFrenchPalette,
       hasLowContrast,
       isColorControl,

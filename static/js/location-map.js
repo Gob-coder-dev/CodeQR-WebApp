@@ -37,6 +37,7 @@
     let leafletReady = null;
     let map;
     let marker;
+    let mapStatusKey = "";
     let updateTimer;
     let updatingFromMap = false;
 
@@ -66,12 +67,35 @@
     function showSelection(point) {
       summary.textContent = point
         ? translate("map.selected", { lat: point[0], lng: point[1] })
-        : translate("map.pick");
+        : "";
       if (!map || !point) {
         marker?.remove();
         return;
       }
       marker.setLatLng(point).addTo(map);
+    }
+
+    function setMapStatus(key = "") {
+      mapStatusKey = key;
+      mapStatus.textContent = key ? translate(key) : "";
+    }
+
+    function updateText() {
+      setMapStatus(mapStatusKey);
+      locationSearch.updateText();
+      if (map) {
+        for (const [direction, key] of [["in", "map.zoomIn"], ["out", "map.zoomOut"]]) {
+          const button = surface.querySelector(".leaflet-control-zoom-" + direction);
+          button.title = translate(key);
+          button.setAttribute("aria-label", button.title);
+        }
+        marker.options.alt = translate("map.marker");
+        const icon = marker.getElement();
+        if (icon) {
+          icon.alt = marker.options.alt;
+        }
+      }
+      showSelection(readCoordinates());
     }
 
     function select(lat, lng) {
@@ -124,7 +148,7 @@
       let tileLoaded = false;
       tiles.on("loading", () => { tileLoaded = false; });
       tiles.on("tileload", () => { tileLoaded = true; });
-      tiles.on("load", () => { mapStatus.textContent = tileLoaded ? "" : translate("map.tileError"); });
+      tiles.on("load", () => setMapStatus(tileLoaded ? "" : "map.tileError"));
       tiles.addTo(map);
     }
 
@@ -140,7 +164,7 @@
       if (map) {
         return;
       }
-      mapStatus.textContent = translate("map.loading");
+      setMapStatus("map.loading");
       showSelection(readCoordinates());
       try {
         await loadLeaflet();
@@ -152,14 +176,14 @@
         map.setView(point ?? defaultCenter, point ? 16 : 6);
         showSelection(point);
         chooseCenter.disabled = false;
-        mapStatus.textContent = "";
+        setMapStatus();
       } catch {
-        mapStatus.textContent = translate("map.tileError");
+        setMapStatus("map.tileError");
       }
     }
 
     const locationSearch = createLocationSearch({
-      picker, translate,
+      picker, translate, coordinateField: latitude,
       onSelect(lat, lng) {
         const point = select(lat, lng);
         map?.setView(point, 17);
@@ -170,7 +194,7 @@
     latitude.addEventListener("input", followFields);
     longitude.addEventListener("input", followFields);
 
-    return { updateVisibility, updateText: () => showSelection(readCoordinates()) };
+    return { updateVisibility, updateText };
   }
 
   function streetNumber(value) {
@@ -200,7 +224,7 @@
     });
   }
 
-  function createLocationSearch({ picker, translate, onSelect }) {
+  function createLocationSearch({ picker, translate, coordinateField, onSelect }) {
     const wrapper = picker.querySelector(".location-search-form");
     const popup = wrapper.querySelector(".location-search-popup");
     const input = wrapper.querySelector("#location-search");
@@ -211,6 +235,7 @@
     let request;
     let active = -1;
     let options = [];
+    let statusKey = "";
 
     function cancel() {
       clearTimeout(timer);
@@ -220,30 +245,43 @@
     }
 
     function show(items, message = "", offerWorld = false) {
-      options = offerWorld ? [...items, { world: true, label: translate("map.worldSearch") }] : items;
+      options = offerWorld ? [...items, { action: "world", labelKey: "map.worldSearch" }] : items;
+      statusKey = message;
       active = -1;
       input.removeAttribute("aria-activedescendant");
-      status.textContent = message;
       results.replaceChildren(...options.map((option, index) => {
         const row = document.createElement("li");
         row.id = results.id + "-" + index;
         row.dataset.index = index;
         row.setAttribute("role", "option");
         row.setAttribute("aria-selected", "false");
-        row.textContent = option.label;
+        row.textContent = option.labelKey ? translate(option.labelKey) : option.label;
         if (option.kind === "street") {
           const detail = document.createElement("small");
           detail.textContent = translate("map.streetOnly");
           row.append(detail);
         }
-        if (option.world) {
-          row.className = "location-search-world";
+        if (option.action) {
+          row.className = "location-search-action";
         }
         return row;
       }));
       results.hidden = !options.length;
       popup.hidden = results.hidden && !message;
+      status.textContent = message ? translate(message) : "";
       input.setAttribute("aria-expanded", String(!results.hidden));
+    }
+
+    function updateText() {
+      status.textContent = statusKey ? translate(statusKey) : "";
+      for (const [index, row] of Array.from(results.children).entries()) {
+        const option = options[index];
+        if (option.labelKey) {
+          row.textContent = translate(option.labelKey);
+        } else if (option.kind === "street") {
+          row.querySelector("small").textContent = translate("map.streetOnly");
+        }
+      }
     }
 
     function close() {
@@ -255,14 +293,14 @@
       cancel();
       const query = input.value.trim();
       if (query.length < 3) {
-        show([], translate("map.queryShort"));
+        show([], "map.queryShort");
         return;
       }
 
       const controller = new AbortController();
       request = controller;
       const timeout = setTimeout(() => controller.abort(), 8000);
-      show([], translate("map.searching"));
+      show([], "map.searching");
       const url = new URL(world ? picker.dataset.searchUrl : picker.dataset.addressUrl);
       if (world) {
         url.searchParams.set("q", query);
@@ -286,11 +324,14 @@
         if (request === controller) {
           const items = (world ? worldResults(data) : frenchResults(data, query)).filter(({ lat, lng, label }) =>
             Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && label);
-          show(items, items.length ? "" : translate(world ? "map.noResults" : "map.noLocalResults"), !world);
+          show(items, items.length ? "" : (world ? "map.noResults" : "map.noLocalResults"), !world);
         }
       } catch {
         if (request === controller) {
-          show([], translate("map.searchError"), !world);
+          show([
+            { action: "retry", world, labelKey: "map.retrySearch" },
+            { action: "manual", labelKey: "map.enterCoordinates" },
+          ], controller.signal.aborted ? "map.searchTimeout" : "map.searchError", !world);
         }
       } finally {
         clearTimeout(timeout);
@@ -312,8 +353,17 @@
       if (!option) {
         return;
       }
-      if (option.world) {
+      if (option.action === "world") {
         find(true);
+        return;
+      }
+      if (option.action === "retry") {
+        find(option.world);
+        return;
+      }
+      if (option.action === "manual") {
+        close();
+        coordinateField.focus();
         return;
       }
       input.value = option.label;
@@ -385,8 +435,9 @@
         close();
       }
     });
-    return { close };
+    return { close, updateText };
   }
 
   app.createLocationMap = createLocationMap;
+  app.parseCoordinate = coordinate;
 }());

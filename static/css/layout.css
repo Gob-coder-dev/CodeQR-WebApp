@@ -20,8 +20,8 @@
   backdrop-filter: blur(10px);
 }
 
-.preview-title,
-:root:not(.js) .result {
+:root:not(.js) :is(.result, .js-only),
+.js .native-only {
   display: none;
 }
 
@@ -106,22 +106,6 @@ h1 {
     box-shadow: var(--shadow);
   }
 
-  .preview-title {
-    display: block;
-    margin: 0;
-    font-size: 1.25rem;
-  }
-}
-
-.editor-disclosure {
-  border: 1px solid var(--line-soft);
-  border-radius: 12px;
-}
-
-.editor-disclosure > summary {
-  padding: 9px 12px;
-  font-weight: 700;
-  cursor: pointer;
 }
 
 .home-layout {

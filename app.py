@@ -105,7 +105,7 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
     event_timezones = sorted(available_timezones() - {"UTC"})
 
     @app.get("/")
-    def index() -> str:
+    def index(native_error="", native_text="") -> str:
         return render_template(
             "index.html", module_choices=MODULE_CHOICES, outline_choices=OUTLINE_CHOICES, center_choices=CENTER_CHOICES,
             module_aliases=MODULE_STYLE_ALIASES, module_samples=MODULE_SAMPLES,
@@ -118,8 +118,19 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
             map_tiles=f"{MAP_TILE_ORIGIN}/{{z}}/{{x}}/{{y}}.png",
             place_search=f"{PLACE_SEARCH_ORIGIN}/api/",
             address_search=f"{ADDRESS_SEARCH_ORIGIN}/geocodage/completion/",
-            event_timezones=event_timezones,
+            event_timezones=event_timezones, native_error=native_error, native_text=native_text,
         )
+
+    def qr_error(message, status, native_message="", *, retry_after=None):
+        prefers_html = request.accept_mimetypes["text/html"] > request.accept_mimetypes["application/json"]
+        if prefers_html and not request.is_json and native_message:
+            text = request.form.get("text", "") if status == HTTPStatus.BAD_REQUEST else ""
+            response = app.make_response((index(native_message, text), status))
+        else:
+            response = app.make_response((jsonify({"error": message}), status))
+        if retry_after:
+            response.headers["Retry-After"] = retry_after
+        return response
 
     @app.get("/frame-font-sample/<style>.svg")
     def frame_font_sample(style):
@@ -161,9 +172,10 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
 
     @app.errorhandler(RequestEntityTooLarge)
     def request_entity_too_large(_error):
-        return (
-            jsonify({"error": "Request or form field is too large."}),
+        return qr_error(
+            "Request or form field is too large.",
             HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+            "Le formulaire est trop volumineux. Raccourcissez le texte et réessayez.",
         )
 
     @app.after_request
@@ -242,15 +254,19 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
     @app.post("/api/qr-code")
     def create_qr_code():
         if not render_slots.acquire(blocking=False):
-            return (
-                jsonify({"error": "The QR generator is busy. Please retry shortly."}),
+            return qr_error(
+                "The QR generator is busy. Please retry shortly.",
                 HTTPStatus.SERVICE_UNAVAILABLE,
-                {"Retry-After": "1"},
+                "Le générateur est occupé. Réessayez dans un instant.",
+                retry_after="1",
             )
         try:
             return render_qr_response()
         except QRCodeRequestError as error:
-            return jsonify({"error": str(error)}), HTTPStatus.BAD_REQUEST
+            return qr_error(
+                str(error), HTTPStatus.BAD_REQUEST,
+                "Vérifiez que le contenu du QR code est renseigné et essayez de le raccourcir.",
+            )
         finally:
             render_slots.release()
 

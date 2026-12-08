@@ -9,6 +9,12 @@
     "Selected error correction level is not supported.": "backend.invalidErrorCorrection",
     "Please enter a text or a link before generating a QR code.": "backend.emptyText",
     "Please enter a contact first name and last name.": "validation.contact",
+    "Please enter a latitude.": "validation.latitude",
+    "Latitude must be a valid number.": "validation.latitude",
+    "Latitude is outside the valid range.": "validation.latitude",
+    "Please enter a longitude.": "validation.longitude",
+    "Longitude must be a valid number.": "validation.longitude",
+    "Longitude is outside the valid range.": "validation.longitude",
     "Please enter a valid phone number.": "validation.invalidPhone",
     "Please select a valid phone country or region.": "validation.phoneRegion",
     "Please enter a valid number for the selected country or region.": "validation.phoneRegion",
@@ -69,7 +75,7 @@
         }
         const errorPayload = await response.json().catch(() => null);
         const errorMessage = errorPayload?.error || "errors.generationFailed";
-        throw new Error(backendErrorKeys[errorMessage] || errorMessage);
+        throw new Error(backendErrorKeys[errorMessage] || "errors.generationFailed");
       }
 
       return response.blob();

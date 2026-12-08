@@ -31,12 +31,12 @@
     type="button"
     aria-expanded="false"
     aria-controls="language-menu"
-    aria-label="Changer de langue"
-    data-i18n-aria-label="language.button"
+    aria-labelledby="language-button-code language-button-label"
     hidden
   >
     {{ language_flags(selected_language, 'language-button-flag') }}
     <span id="language-button-code">{{ selected_language|upper }}</span>
+    <span id="language-button-label" hidden data-i18n="language.button">Changer de langue</span>
   </button>
   <div id="language-menu" class="language-menu" hidden>
     {% for language, name in languages %}

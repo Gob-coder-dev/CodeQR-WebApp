@@ -62,7 +62,7 @@ const previewController = QRApp.createPreview({
   setStatus: i18n.setStatus,
 });
 const qrApi = QRApp.createQrApi({ elements });
-const editorLayout = QRApp.createEditorLayout({ elements, translate: i18n.translate });
+const editorLayout = QRApp.createEditorLayout({ elements });
 const locationMap = QRApp.createLocationMap({ translate: i18n.translate });
 const logoPicker = QRApp.createLogoPicker({ i18n, colorUtils, onSelect: applyLogo });
 const formOptions = QRApp.createFormOptions({
@@ -124,6 +124,7 @@ async function handleSubmit(event) {
   }
 
   const controller = new AbortController();
+  const submitFocus = document.activeElement;
   const transparent = elements.transparentBackgroundField.checked;
   pendingRequest = controller;
   elements.submitButton.setAttribute("aria-disabled", "true");
@@ -133,11 +134,15 @@ async function handleSubmit(event) {
     const blob = await qrApi.generateQrCode(controller.signal, formOptions.getLogoFile());
     if (pendingRequest === controller && await previewController.setCurrentPreview(blob, controller.signal, transparent)) {
       i18n.setStatus("status.previewReady", "success");
-      editorLayout.revealPreview();
+      editorLayout.revealPreview(submitFocus);
     }
   } catch (error) {
     if (pendingRequest === controller) {
-      i18n.setStatus(error.message || "errors.unexpected", "error");
+      if (formOptions.showGenerationError(error.message)) {
+        i18n.setStatus(elements.preview.hidden ? "status.initial" : "status.outdated");
+      } else {
+        i18n.setStatus(error.message || "errors.unexpected", "error");
+      }
     }
   } finally {
     if (pendingRequest === controller) {
@@ -165,7 +170,7 @@ function applyLogo(file) {
 
 function handleFormActivity(event) {
   if (event.target.closest("#saved-style-dialog, #logo-color-options, #location-map-picker") ||
-      event.target === elements.filenameField) {
+      event.target === elements.filenameField || event.target.id === "show-shape-names") {
     return;
   }
   clearErrorStatus();
@@ -179,6 +184,7 @@ function handleFormActivity(event) {
   delights.evaluate();
 }
 
+elements.form.noValidate = true;
 elements.form.addEventListener("submit", handleSubmit);
 elements.form.addEventListener("input", handleFormActivity);
 elements.form.addEventListener("change", handleFormActivity);

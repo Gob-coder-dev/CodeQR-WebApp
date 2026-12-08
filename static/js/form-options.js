@@ -59,12 +59,14 @@
     contact: {
       selector: "#contact-first-name",
       secondarySelector: "#contact-last-name",
-      message: "validation.contact",
+      message: "validation.contactFirstName",
+      secondaryMessage: "validation.contactLastName",
     },
     location: {
       selector: "#location-latitude",
       secondarySelector: "#location-longitude",
-      message: "validation.location",
+      message: "validation.latitude",
+      secondaryMessage: "validation.longitude",
     },
     event: {
       selector: "#event-title",
@@ -84,6 +86,8 @@
     const eventStart = elements.form.querySelector("#event-start");
     const eventEnd = elements.form.querySelector("#event-end");
     const eventTimezone = elements.form.querySelector("#event-timezone");
+    const latitude = elements.form.querySelector("#location-latitude");
+    const longitude = elements.form.querySelector("#location-longitude");
     const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (Array.from(eventTimezone.options).some((option) => option.value === browserTimezone)) {
       eventTimezone.value = browserTimezone;
@@ -117,6 +121,19 @@
     let logoFile = null;
     let correctionWithoutLogo = defaultOptions.errorCorrection;
     let fieldError = null;
+    const errorFields = {
+      "validation.latitude": latitude,
+      "validation.longitude": longitude,
+      "backend.lowContrast": elements.foregroundHexField,
+      "backend.logoFormat": elements.logoField,
+      "backend.logoDimensions": elements.logoField,
+      "validation.logoSize": elements.logoField,
+      "backend.frameFontFormat": frame.file,
+      "backend.frameFontGlyphs": frame.file,
+      "backend.frameFontComplexity": frame.file,
+      "backend.frameTextLength": frame.text,
+      "validation.eventTimezone": eventTimezone,
+    };
 
     function updateShapeSelection(picker) {
       const choice = picker.querySelector("input:checked").closest("label");
@@ -158,12 +175,19 @@
       field.setAttribute("aria-invalid", "true");
       field.setAttribute("aria-describedby", [description, message.id].filter(Boolean).join(" "));
       fieldError = { field, message, description, key };
-      const details = field.closest("details");
-      if (details) {
-        details.open = true;
-      }
       focusField(field);
       return false;
+    }
+
+    function showGenerationError(key) {
+      const field = errorFields[key];
+      if (!field || field.disabled) {
+        return false;
+      }
+
+      showFieldError(field, key);
+      updateReadabilityWarnings();
+      return true;
     }
 
     function normalizePhone(input, region) {
@@ -227,7 +251,10 @@
     }
 
     elements.form.addEventListener("input", (event) => {
-      if (fieldError?.field === event.target) {
+      if (fieldError && (fieldError.field === event.target ||
+          (colorUtils.isColorControl(fieldError.field) && colorUtils.isColorControl(event.target)) ||
+          (fieldError.key === "backend.lowContrast" &&
+            [elements.colorModeField, elements.transparentBackgroundField].includes(event.target)))) {
         clearFieldError();
       }
     });
@@ -334,8 +361,20 @@
         : null;
 
       const primaryValue = qrType === "wifi" ? field.value : field.value.trim();
-      if (!primaryValue || (secondaryField && !secondaryField.value.trim())) {
-        return showFieldError(primaryValue ? secondaryField : field, requirement.message);
+      if (!primaryValue) {
+        return showFieldError(field, requirement.message);
+      }
+      if (secondaryField && !secondaryField.value.trim()) {
+        return showFieldError(secondaryField, requirement.secondaryMessage);
+      }
+
+      if (qrType === "location") {
+        if (app.parseCoordinate(latitude.value, 90) === null) {
+          return showFieldError(latitude, "validation.latitude");
+        }
+        if (app.parseCoordinate(longitude.value, 180) === null) {
+          return showFieldError(longitude, "validation.longitude");
+        }
       }
 
       for (const { input, region } of phoneFields) {
@@ -374,7 +413,7 @@
     function updateReadabilityWarnings() {
       const messages = [];
       const hasFrame = optionFields.frameStyle.value !== "none";
-      if (colorUtils.hasLowContrast()) {
+      if (colorUtils.hasLowContrast() && fieldError?.key !== "backend.lowContrast") {
         messages.push("readability.contrast");
       }
       if (elements.transparentBackgroundField.checked && !hasFrame) {
@@ -534,6 +573,7 @@
         }
       },
       setLogoFile,
+      showGenerationError,
       updateConditionalOptions,
       updateLogoSizeOutput,
       updateLogoFromInput,

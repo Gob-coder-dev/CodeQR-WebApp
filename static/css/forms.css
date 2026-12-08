@@ -35,6 +35,16 @@ label {
   font-weight: 700;
 }
 
+label:has(+ :required)::after,
+.phone-fields:has(input:required) > label::after {
+  content: " *" / "";
+  color: var(--muted);
+}
+
+.content-section > .required-hint {
+  font-size: 0.875rem;
+}
+
 textarea,
 input,
 select {
@@ -393,6 +403,26 @@ input[type="file"] {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.option-section--shapes:has(#show-shape-names:checked) .shape-choices {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr));
+}
+
+.option-section--shapes:has(#show-shape-names:checked) .shape-choices .shape-choice {
+  gap: 4px;
+  padding: 8px;
+  text-align: center;
+}
+
+.option-section--shapes:has(#show-shape-names:checked) .shape-choices .shape-label {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
 }
 
 .shape-choice--text {
@@ -803,6 +833,10 @@ input[type="file"] {
   overscroll-behavior: contain;
 }
 
+.location-coordinates {
+  align-items: start;
+}
+
 .location-action {
   min-width: 0;
   margin: 0;
@@ -888,7 +922,7 @@ input[type="file"] {
   color: var(--muted);
 }
 
-.location-search-results .location-search-world {
+.location-search-results .location-search-action {
   color: var(--primary-ink);
   font-weight: 700;
 }
@@ -918,6 +952,30 @@ input[type="file"] {
 
 #location-map-center {
   justify-self: start;
+}
+
+@media (pointer: coarse) {
+  .range-field input,
+  .checkbox-field,
+  .location-action-options label {
+    min-height: 44px;
+  }
+
+  .location-map .leaflet-control-zoom.leaflet-bar a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+}
+
+.location-map.leaflet-container .leaflet-control-attribution {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.location-map .leaflet-control-attribution a {
+  color: var(--primary-ink);
+  text-decoration: underline;
 }
 
 .emoji-picker-header,

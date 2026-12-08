@@ -112,15 +112,19 @@
       </section>
 
       <section class="panel workspace">
-        <form id="qr-form" class="form" action="{{ url_for('create_qr_code') }}" method="post" enctype="multipart/form-data" novalidate>
+        <form id="qr-form" class="form" action="{{ url_for('create_qr_code') }}" method="post" enctype="multipart/form-data">
           <p class="hint form-privacy">
             <span data-i18n="privacy.summary">Le serveur reçoit vos données pour générer le QR code.</span>
             {{ legal_link('Confidentialité', 'privacy.link', 'confidentialite') }}
           </p>
+          {% if native_error %}
+            <p class="field-error" role="alert">{{ native_error }}</p>
+          {% endif %}
           <fieldset class="content-section">
             <legend data-i18n="content.legend">Contenu</legend>
 
-            <div class="field">
+            <p class="hint required-hint js-only" data-i18n="content.required">Les champs marqués d’un astérisque (*) sont obligatoires.</p>
+            <div class="field js-only">
               <label for="qr-type" data-i18n="content.typeLabel">Type de QR code</label>
               <select id="qr-type" name="qr_type">
                 <option value="text" selected data-i18n="content.typeText">Lien ou texte</option>
@@ -142,9 +146,10 @@
                   id="text"
                   name="text"
                   rows="4"
+                  required
                   placeholder="https://example.com ou votre texte"
                   data-i18n-placeholder="content.textPlaceholder"
-                ></textarea>
+                >{{ native_text }}</textarea>
               </div>
               <div id="content-delight" class="delight-message delight-message--inline" aria-live="polite" hidden></div>
             </div>
@@ -153,7 +158,7 @@
               <div class="option-grid">
                 <div class="field">
                   <label for="wifi-ssid" data-i18n="wifi.ssid">Nom du r&eacute;seau</label>
-                  <input id="wifi-ssid" name="wifi_ssid" type="text" disabled>
+                  <input id="wifi-ssid" name="wifi_ssid" type="text" required disabled>
                 </div>
 
                 <div class="field">
@@ -182,7 +187,7 @@
             <div id="qr-fields-email" class="qr-type-fields" data-qr-type-fields="email" hidden>
               <div class="field">
                 <label for="email-to" data-i18n="email.to">Destinataire</label>
-                <input id="email-to" name="email_to" type="email" placeholder="contact@example.com" disabled>
+                <input id="email-to" name="email_to" type="email" placeholder="contact@example.com" required disabled>
               </div>
 
               <div class="field">
@@ -221,12 +226,12 @@
               <div class="option-grid">
                 <div class="field">
                   <label for="contact-first-name" data-i18n="contact.firstName">Pr&eacute;nom</label>
-                  <input id="contact-first-name" name="contact_first_name" type="text" placeholder="Jean" data-i18n-placeholder="contact.firstNamePlaceholder" disabled>
+                  <input id="contact-first-name" name="contact_first_name" type="text" placeholder="Jean" data-i18n-placeholder="contact.firstNamePlaceholder" required disabled>
                 </div>
 
                 <div class="field">
                   <label for="contact-last-name" data-i18n="contact.lastName">Nom</label>
-                  <input id="contact-last-name" name="contact_last_name" type="text" placeholder="Dupont" data-i18n-placeholder="contact.lastNamePlaceholder" disabled>
+                  <input id="contact-last-name" name="contact_last_name" type="text" placeholder="Dupont" data-i18n-placeholder="contact.lastNamePlaceholder" required disabled>
                 </div>
 
                 <div class="field">
@@ -287,12 +292,12 @@
               <div class="option-grid location-coordinates">
                 <div class="field">
                   <label for="location-latitude">Latitude</label>
-                  <input id="location-latitude" name="location_latitude" type="text" inputmode="decimal" placeholder="48.8566" disabled>
+                  <input id="location-latitude" name="location_latitude" type="text" inputmode="decimal" placeholder="48.8566" required disabled>
                 </div>
 
                 <div class="field">
                   <label for="location-longitude">Longitude</label>
-                  <input id="location-longitude" name="location_longitude" type="text" inputmode="decimal" placeholder="2.3522" disabled>
+                  <input id="location-longitude" name="location_longitude" type="text" inputmode="decimal" placeholder="2.3522" required disabled>
                 </div>
               </div>
               <fieldset class="location-action">
@@ -325,11 +330,12 @@
                   </div>
                 </div>
                 <div id="location-map" class="location-map" role="region" aria-label="Carte interactive"
-                  data-i18n-aria-label="map.region"></div>
+                  aria-describedby="location-map-instructions" data-i18n-aria-label="map.region"></div>
+                <p id="location-map-instructions" class="hint" data-i18n="map.pick">Touchez la carte pour poser le repère. Au clavier, déplacez la carte avec les flèches, puis utilisez son centre.</p>
                 <p id="location-map-status" class="hint" role="status"></p>
-                <p id="location-map-selection" class="hint location-map-selection" role="status">Clique sur la carte pour poser le repère.</p>
+                <p id="location-map-selection" class="hint location-map-selection" role="status"></p>
                 <button id="location-map-center" type="button" class="secondary-button" data-i18n="map.center"
-                  disabled>Choisir le centre</button>
+                  disabled>Utiliser le centre de la carte</button>
                 <p id="location-map-privacy" class="hint" data-i18n="map.privacy">
                   Carte OpenStreetMap. Les adresses françaises sont recherchées avec l’IGN, la recherche mondiale avec Photon.
                 </p>
@@ -378,7 +384,7 @@
             </div>
           </noscript>
 
-          <details class="advanced-options">
+          <details class="advanced-options js-only">
             <summary>
               <span data-i18n="advanced.summary">Options avanc&eacute;es</span>
             </summary>
@@ -398,27 +404,9 @@
               </div>
 
               <details class="option-section option-section--format">
-                <summary data-i18n="advanced.formatLegend">Format et qualit&eacute;</summary>
+                <summary data-i18n="editor.technical">Marge et correction d’erreur</summary>
                 <div class="option-section-content">
                   <div class="option-grid">
-                    <div class="field export-field">
-                      <label for="output-format" data-i18n="advanced.outputFormat">Format du fichier</label>
-                      <select id="output-format" name="output_format" form="qr-form">
-                        <option value="png" selected>PNG</option>
-                        <option value="svg">SVG</option>
-                      </select>
-                    </div>
-
-                    <div class="field export-field">
-                      <label for="quality" data-i18n="advanced.quality">Qualit&eacute; de r&eacute;solution</label>
-                      <select id="quality" name="quality" form="qr-form">
-                        <option value="low" data-i18n="quality.low">Bas</option>
-                        <option value="medium" selected data-i18n="quality.medium">Standard</option>
-                        <option value="high" data-i18n="quality.high">Haute</option>
-                        <option value="very_high" data-i18n="quality.veryHigh">Tr&egrave;s haute</option>
-                      </select>
-                    </div>
-
                     <div class="field">
                       <label for="error-correction" data-i18n="advanced.errorCorrection">Correction d'erreur</label>
                       <select id="error-correction" name="error_correction">
@@ -490,6 +478,10 @@
               <details class="option-section option-section--shapes">
                 <summary data-i18n="shapes.legend">Formes</summary>
                 <div class="option-section-content">
+                  <label class="checkbox-field">
+                    <input type="checkbox" id="show-shape-names">
+                    <span data-i18n="shapes.showNames">Afficher le nom des formes</span>
+                  </label>
                   {{ shape_picker('module-style', 'module_style', 'shapes.modules', 'Forme des modules', module_choices) }}
                   {{ shape_picker('eye-style', 'eye_style', 'shapes.outline', 'Contour des yeux', outline_choices, text_first=True) }}
                   {{ shape_picker('eye-center', 'eye_center', 'shapes.center', 'Centre des yeux', center_choices, text_first=True) }}
@@ -546,8 +538,9 @@
                       name="logo"
                       type="file"
                       accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                      aria-describedby="logo-hint"
                     >
-                    <p class="hint" data-i18n="logo.hint">PNG transparent conseill&eacute;. Les modules sous le logo sont nettoy&eacute;s.</p>
+                    <p id="logo-hint" class="hint" data-i18n="logo.hint">PNG, JPEG ou WebP, 2 Mo maximum. Un PNG transparent est conseillé.</p>
                   </div>
 
                   <div id="logo-size-field" class="field range-field" hidden>
@@ -661,30 +654,50 @@
             </div>
           </details>
 
+          <details class="export-options option-section">
+            <summary data-i18n="editor.export">Options d’export</summary>
+            <div class="export-fields">
+              <div class="field">
+                <label for="output-format" data-i18n="advanced.outputFormat">Format du fichier</label>
+                <select id="output-format" name="output_format" form="qr-form">
+                  <option value="png" selected>PNG</option>
+                  <option value="svg">SVG</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="quality" data-i18n="advanced.quality">Qualité de résolution</label>
+                <select id="quality" name="quality" form="qr-form">
+                  <option value="low" data-i18n="quality.low">Bas</option>
+                  <option value="medium" selected data-i18n="quality.medium">Standard</option>
+                  <option value="high" data-i18n="quality.high">Haute</option>
+                  <option value="very_high" data-i18n="quality.veryHigh">Très haute</option>
+                </select>
+              </div>
+              <div class="field js-only">
+                <label for="filename" data-i18n="file.label">Nom du fichier</label>
+                <input id="filename" type="text" maxlength="80" placeholder="qr-code" data-i18n-placeholder="file.placeholder">
+                <div id="filename-delight" class="delight-message delight-message--inline" aria-live="polite" hidden></div>
+              </div>
+            </div>
+          </details>
+
           <ul id="readability-warnings" class="readability-warnings" aria-live="polite" hidden></ul>
 
           <button id="submit-button" class="button" type="submit" form="qr-form">
-            <span data-i18n="buttons.generate">G&eacute;n&eacute;rer un aper&ccedil;u</span>
+            <span class="js-only" data-i18n="buttons.generate">G&eacute;n&eacute;rer un aper&ccedil;u</span>
+            <span class="native-only">Télécharger le QR code</span>
           </button>
         </form>
 
         <div class="result">
           <div class="preview-heading">
-            <h2 class="preview-title" data-i18n="preview.title">Aper&ccedil;u</h2>
+            <h2 id="preview-title" class="preview-title" tabindex="-1" data-i18n="preview.title">Aper&ccedil;u</h2>
             <span id="preview-outdated" class="preview-outdated" data-i18n="preview.outdated" hidden>Aper&ccedil;u &agrave; actualiser</span>
           </div>
           <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true" data-i18n="status.initial">
             Pr&ecirc;t &agrave; g&eacute;n&eacute;rer.
           </div>
           <div class="result-body">
-            <div class="preview-actions">
-              <button id="download-button" class="preview-button preview-button--download" type="button" disabled>
-                <span data-i18n="buttons.download">T&eacute;l&eacute;charger</span>
-              </button>
-              <button id="copy-button" class="preview-button preview-button--copy" type="button" disabled>
-                <span data-i18n="buttons.copy">Copier l'image</span>
-              </button>
-            </div>
             <div class="preview-frame">
               <div id="preview" class="preview" hidden>
                 <img
@@ -695,17 +708,16 @@
                   height="280"
                 >
               </div>
-              <div class="preview-empty" aria-hidden="true"></div>
+              <p class="preview-empty hint" data-i18n="preview.empty">Ajoutez votre contenu, puis générez le QR code.</p>
             </div>
-            <div class="field filename-field">
-              <label for="filename" data-i18n="file.label">Nom du fichier</label>
-              <input id="filename" type="text" maxlength="80" placeholder="qr-code" data-i18n-placeholder="file.placeholder">
-              <div id="filename-delight" class="delight-message delight-message--inline" aria-live="polite" hidden></div>
+            <div class="preview-actions">
+              <button id="download-button" class="preview-button preview-button--download" type="button" disabled>
+                <span data-i18n="buttons.download">T&eacute;l&eacute;charger</span>
+              </button>
+              <button id="copy-button" class="preview-button preview-button--copy" type="button" disabled>
+                <span data-i18n="buttons.copy">Copier l'image</span>
+              </button>
             </div>
-            <details class="export-options editor-disclosure" hidden>
-              <summary data-i18n="editor.export">Options d'export</summary>
-              <div class="export-fields"></div>
-            </details>
           </div>
           <div class="result-controls" hidden></div>
         </div>

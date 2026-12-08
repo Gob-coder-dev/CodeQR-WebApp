@@ -18,6 +18,16 @@
   gap: 4px 12px;
 }
 
+.preview-title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.preview-title:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
 .preview-outdated {
   color: var(--muted);
   font-size: 0.875rem;
@@ -53,6 +63,13 @@
 .preview-empty {
   width: var(--preview-size);
   aspect-ratio: 1;
+}
+
+.preview-empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 16px;
 }
 
 .preview img {
@@ -103,7 +120,7 @@
 
 @media (min-width: 901px) {
   .js #qr-form > #submit-button,
-  .result-body > :is(.preview-actions, .filename-field) {
+  .result-body > .preview-actions {
     display: none;
   }
 
@@ -125,23 +142,10 @@
     border-radius: 12px;
   }
 
-  .result .status {
-    order: 1;
-  }
-
-  .result-controls {
-    order: 2;
-  }
-
   /* Reserve the desktop controls' footprint before the editor moves them. */
   .js .result-controls[hidden] {
     display: block !important;
     min-block-size: 96px;
-  }
-
-  .js .export-options[hidden] {
-    display: block !important;
-    visibility: hidden;
   }
 
   .preview-frame {
@@ -175,5 +179,17 @@
 .export-fields {
   display: grid;
   gap: 12px;
-  padding: 4px 12px 12px;
+  padding: 12px;
+}
+
+@media (max-width: 900px) {
+  .result {
+    margin-block-start: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .preview-frame {
+    --preview-size: min(100%, 240px);
+  }
 }

@@ -91,7 +91,7 @@ def test_frames_show_their_available_options_and_export_an_imported_font(browser
         upload.set_input_files(FONT_PATH / "IBM-Plex-Mono.ttf")
         expect(page.locator('#frame-custom-choice input')).to_be_checked()
         page.locator("#text").fill("https://example.org/menu")
-        page.locator(".option-section--format > summary").click()
+        page.locator(".export-options > summary").click()
         page.locator("#output-format").select_option("svg")
         page.locator("#submit-button").click()
         expect(page.locator("#preview-image")).to_be_visible()
@@ -141,6 +141,7 @@ def test_downloaded_preview_matches_current_inputs(browser, app_url):
 
         page.locator(".advanced-options > summary").click()
         page.locator(".option-section--format > summary").click()
+        page.locator(".export-options > summary").click()
         page.locator("#output-format").select_option("svg")
         page.locator("#border-size").select_option("small")
         expect(page.locator("#readability-warnings")).to_contain_text("four modules")
@@ -233,7 +234,7 @@ def test_builtin_logo_and_emoji_export_and_preserve_preview_while_browsing(brows
         expect(wifi).to_have_attribute("aria-pressed", "false")
         expect(page.locator("#saved-logo-name")).to_have_text("Émoji 👩🏽‍💻")
         expect(page.locator("#preview-outdated")).to_be_visible()
-        page.locator(".option-section--format > summary").click()
+        page.locator(".export-options > summary").click()
         page.locator("#output-format").select_option("svg")
         page.locator("#submit-button").click()
         expect(page.locator("#download-button")).to_be_enabled()
@@ -321,8 +322,59 @@ def test_invalid_email_has_a_field_error_then_can_be_corrected(browser, app_url)
         email.fill("qr@example.com")
         expect(page.locator("#qr-field-error")).to_have_count(0)
         page.locator("#submit-button").click()
-        expect(page.locator("#preview-image")).to_be_visible()
-        expect(page.locator("#submit-button")).to_be_focused()
+        expect(page.locator("#preview-image")).to_be_in_viewport(ratio=1)
+        expect(page.locator("#preview-title")).to_be_focused()
+
+
+def test_localized_errors_point_to_the_field_that_needs_correction(browser, app_url):
+    with browser.new_page(locale="fr-FR", viewport={"width": 390, "height": 844}) as page:
+        page.goto(app_url)
+        submit = page.locator("#submit-button")
+        error = page.locator("#qr-field-error")
+
+        page.locator("#qr-type").select_option("contact")
+        last_name = page.locator("#contact-last-name")
+        expect(last_name).to_have_attribute("required", "")
+        page.locator("#contact-first-name").fill("Camille")
+        submit.click()
+        expect(last_name).to_be_focused()
+        expect(error).to_have_text("Saisissez le nom du contact.")
+
+        page.locator("#qr-type").select_option("location")
+        latitude = page.locator("#location-latitude")
+        latitude.fill("91")
+        page.locator("#location-longitude").fill("2,35")
+        submit.click()
+        expect(latitude).to_be_focused()
+        expect(latitude).to_have_attribute("aria-describedby", "qr-field-error")
+        expect(error).to_have_text("Saisissez une latitude comprise entre −90 et 90.")
+        page.locator(".leaflet-control-zoom-in").wait_for()
+        page.locator("#language-button").click()
+        page.locator('button[data-language="es"]').click()
+        expect(error).to_have_text("Introduce una latitud entre −90 y 90.")
+        expect(page.locator(".leaflet-control-zoom-in")).to_have_accessible_name("Acercar")
+        page.locator("#language-button").click()
+        page.locator('button[data-language="fr"]').click()
+
+        page.locator("#qr-type").select_option("text")
+        page.locator("#text").fill("Validation de l’aperçu")
+        page.locator(".advanced-options > summary").click()
+        page.locator(".option-section--colors > summary").click()
+        color = page.locator("#foreground-color-hex")
+        color.fill("#FFFFFF")
+        submit.click()
+        expect(color).to_be_focused()
+        expect(error).to_contain_text("une couleur de QR")
+        color.fill("#000000")
+        expect(error).to_have_count(0)
+
+        page.locator(".option-section--logo > summary").click()
+        logo = page.locator("#logo")
+        logo.set_input_files({"name": "invalid.png", "mimeType": "image/png", "buffer": b"not an image"})
+        submit.click()
+        expect(logo).to_be_focused()
+        expect(logo).to_have_attribute("aria-describedby", "logo-hint qr-field-error")
+        expect(error).to_contain_text("Utilisez un logo PNG")
 
 
 def test_inline_location_map_syncs_coordinates_and_generates_location_qrs(browser, app_url):
@@ -345,6 +397,9 @@ def test_inline_location_map_syncs_coordinates_and_generates_location_qrs(browse
 
         def find_place(route):
             world_searches.append(route.request.url)
+            if len(world_searches) == 1:
+                route.fulfill(status=503, headers={"Access-Control-Allow-Origin": "*"}, json={})
+                return
             route.fulfill(headers={"Access-Control-Allow-Origin": "*"}, json={"features": [{
                 "geometry": {"type": "Point", "coordinates": [-0.0754, 51.5055]},
                 "properties": {"name": "Tower Bridge", "city": "London"},
@@ -397,8 +452,12 @@ def test_inline_location_map_syncs_coordinates_and_generates_location_qrs(browse
         expect(picker.locator("#location-search-status")).to_have_text("Aucun lieu trouvé en France.")
         assert not world_searches
         listbox.get_by_role("option", name="Rechercher dans le monde").click()
+        expect(picker.locator("#location-search-status")).to_have_text("Impossible de joindre le service de recherche.")
+        expect(listbox.get_by_role("option", name="Saisir les coordonnées")).to_be_visible()
+        query.press("ArrowDown")
+        query.press("Enter")
         listbox.get_by_role("option", name="Tower Bridge, London").click()
-        assert len(world_searches) == 1
+        assert len(world_searches) == 2
         expect(latitude).to_have_value("51.5055")
         expect(longitude).to_have_value("-0.0754")
 
@@ -557,12 +616,14 @@ def test_preview_does_not_move_generation_controls(browser, app_url, width):
         page.locator("#text").fill("https://example.com")
         submit = page.locator("#submit-button")
         submit.scroll_into_view_if_needed()
-        before = submit.bounding_box()
+        document_top = "(element) => element.getBoundingClientRect().top + scrollY"
+        before = submit.evaluate(document_top)
         frame_before = page.locator(".preview-frame").bounding_box()
         submit.click()
         expect(page.locator("#preview-image")).to_be_visible()
+        expect(page.locator("#preview-image")).to_be_in_viewport(ratio=1)
         expect(page.locator("#download-button")).to_be_enabled()
-        assert abs(submit.bounding_box()["y"] - before["y"]) <= 1
+        assert abs(submit.evaluate(document_top) - before) <= 1
         assert abs(page.locator(".preview-frame").bounding_box()["height"] - frame_before["height"]) <= 1
 
 
@@ -691,7 +752,8 @@ def test_privacy_notice_is_linked_in_the_interface_language(browser, app_url):
         theme.click()
         expect(theme).to_have_attribute("aria-pressed", "true")
         languages = page.locator("#language-button")
-        expect(languages).to_have_text("ES")
+        expect(page.locator("#language-button-code")).to_have_text("ES")
+        expect(languages).to_have_accessible_name("ES Cambiar idioma")
         languages.press("Enter")
         page.keyboard.press("Tab")
         page.keyboard.press("Escape")
@@ -699,10 +761,10 @@ def test_privacy_notice_is_linked_in_the_interface_language(browser, app_url):
         languages.click()
         page.locator("#language-menu").get_by_role("link", name="Français", exact=True).click()
         expect(page).to_have_title("Mentions légales et confidentialité | PixelLabo")
-        expect(languages).to_have_text("FR")
+        expect(languages).to_have_accessible_name("FR Changer de langue")
         expect(theme).to_have_attribute("aria-pressed", "true")
         page.get_by_role("link", name="Retour au générateur").click()
-        expect(languages).to_have_text("FR")
+        expect(languages).to_have_accessible_name("FR Changer de langue")
         expect(theme).to_have_attribute("aria-pressed", "true")
         assert not errors
 
@@ -710,6 +772,9 @@ def test_privacy_notice_is_linked_in_the_interface_language(browser, app_url):
 def test_native_form_posts_without_adding_input_to_url(browser, app_url):
     with browser.new_page(java_script_enabled=False, accept_downloads=True) as page:
         page.goto(app_url)
+        expect(page.locator("#qr-type")).to_be_hidden()
+        expect(page.locator("#text")).to_have_attribute("required", "")
+        expect(page.locator("#submit-button")).to_have_accessible_name("Télécharger le QR code")
         page.locator("#text").fill("private-example-value")
         page.locator("#filename-native").fill("Native export")
         with page.expect_request("**/api/qr-code") as submitted, page.expect_download() as downloaded:
@@ -718,6 +783,11 @@ def test_native_form_posts_without_adding_input_to_url(browser, app_url):
         assert request.method == "POST"
         assert not urlsplit(request.url).query
         assert downloaded.value.suggested_filename == "Native-export.png"
+        page.locator("#text").fill(" ")
+        with page.expect_response("**/api/qr-code") as rejected:
+            page.locator("#submit-button").click()
+        assert rejected.value.status == 400
+        expect(page.get_by_role("alert")).to_contain_text("Vérifiez que le contenu")
 
 
 def test_site_link_easter_eggs_use_the_current_origin(browser, app_url):
@@ -864,6 +934,16 @@ def test_advanced_options_keep_content_visible_and_state_when_resized(browser, a
         expect(color).to_have_value("#003366")
         expect(page.locator(".result #submit-button")).to_be_visible()
 
+        export_summary = page.locator(".export-options > summary")
+        export_summary.focus()
+        export_summary.press("Enter")
+        page.locator("#filename").fill("Resize test")
+        export_summary.focus()
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(export_summary).to_be_focused()
+        expect(page.locator("#filename")).to_be_visible()
+        expect(page.locator("#filename")).to_have_value("Resize test")
+
 
 def test_saving_a_style_requires_non_default_settings(browser, app_url):
     with browser.new_page(viewport={"width": 1366, "height": 768}) as page:
@@ -911,6 +991,7 @@ def test_saved_styles_restore_options_and_optional_logo_after_reload(browser, ap
         page.locator("#wifi-password").fill("example-password")
         page.locator(".advanced-options > summary").click()
         page.locator(".option-section--format > summary").click()
+        page.locator(".export-options > summary").click()
         page.locator("#output-format").select_option("svg")
         page.locator(".option-section--colors > summary").click()
         page.locator("#foreground-color-hex").fill("#003366")
