@@ -10,6 +10,23 @@
   z-index: 20;
 }
 
+.site-qr-mark {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  pointer-events: none;
+}
+
+@media (max-width: 360px) {
+  .language-switcher {
+    padding-block-end: 48px;
+  }
+
+  .site-qr-mark {
+    inset-block: auto 6px;
+  }
+}
+
 .site-brand {
   margin-inline-end: auto;
   display: inline-flex;
