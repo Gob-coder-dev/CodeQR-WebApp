@@ -1,12 +1,35 @@
 .language-switcher {
   position: relative;
   width: min(var(--page-width), calc(100% - 32px));
-  margin: 16px auto 0;
+  margin: 0 auto;
+  padding-block: 10px;
   min-block-size: 44px;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   z-index: 20;
+}
+
+.site-brand {
+  margin-inline-end: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+}
+
+.site-brand::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  flex: none;
+  background:
+    linear-gradient(var(--primary), var(--primary)) top left,
+    linear-gradient(var(--primary), var(--primary)) top right,
+    linear-gradient(var(--primary), var(--primary)) bottom left,
+    linear-gradient(var(--brand-spark), var(--brand-spark)) bottom right;
+  background-size: 8px 8px;
+  background-repeat: no-repeat;
 }
 
 .language-button,
@@ -30,7 +53,6 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  box-shadow: 0 12px 28px color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
 .theme-button {
@@ -42,8 +64,14 @@
   color: var(--primary-ink);
 }
 
-.theme-button:hover {
-  background: var(--accent-soft);
+@media (hover: hover) {
+  :is(.theme-button, .language-button):hover {
+    background: var(--accent-soft);
+  }
+}
+
+.site-header .legal-languages a {
+  color: var(--primary-ink);
 }
 
 .theme-button svg {
@@ -58,7 +86,7 @@
 
 .language-menu {
   position: absolute;
-  top: calc(100% + 8px);
+  top: 100%;
   right: 0;
   min-width: 170px;
   padding: 8px;

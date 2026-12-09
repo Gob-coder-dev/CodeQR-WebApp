@@ -197,6 +197,14 @@
         when: () => colorUtils.hasFrenchPalette(),
       },
       {
+        id: "hidden-qr",
+        priority: 70,
+        target: "color",
+        tone: "badge",
+        messageKey: "delight.hiddenQr",
+        when: () => colorUtils.foregroundMatchesBackground(),
+      },
+      {
         id: "clair-obscur",
         priority: 70,
         target: "contact",

@@ -6,16 +6,23 @@
 
 .result .status {
   margin: 0;
-  min-block-size: calc(2lh + 16px);
-  padding: 8px 12px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
+}
+
+.result .status:empty {
+  position: absolute;
+  padding: 0;
 }
 
 .preview-heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
+  align-items: center;
+  min-block-size: 32px;
+  gap: 4px 10px;
 }
 
 .preview-title {
@@ -42,13 +49,16 @@
   padding: 12px;
   display: grid;
   place-items: center;
-  border: 1px dashed var(--line-strong);
+  border: 1px dashed transparent;
   border-radius: 18px;
   background-color: var(--section);
 }
 
-.preview-frame[data-transparent],
-.workspace:has(#transparent-background:checked) .preview-frame:has(.preview[hidden]) {
+.preview-frame:has(.preview[hidden]) {
+  border-color: var(--line-strong);
+}
+
+.preview-frame[data-transparent] {
   background:
     linear-gradient(45deg, rgba(18, 32, 51, 0.04) 25%, transparent 25%),
     linear-gradient(-45deg, rgba(18, 32, 51, 0.04) 25%, transparent 25%),
@@ -68,8 +78,19 @@
 .preview-empty {
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 12px;
   text-align: center;
   padding: 16px;
+}
+
+.preview-empty::before {
+  content: "";
+  inline-size: 32px;
+  block-size: 32px;
+  border: 2px solid var(--primary);
+  border-radius: 6px;
+  background: linear-gradient(var(--brand-spark), var(--brand-spark)) center / 12px 12px no-repeat;
 }
 
 .preview img {
@@ -162,6 +183,9 @@
 .result-controls .button {
   padding: 11px 16px;
   min-block-size: 44px;
+}
+
+#submit-button {
   border: 1px solid transparent;
 }
 
@@ -169,7 +193,7 @@
   padding: 9px 8px;
 }
 
-.result-controls:has(#download-button:not(:disabled)) .button {
+.workspace:has(#download-button:not(:disabled)) #submit-button {
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--primary-ink);

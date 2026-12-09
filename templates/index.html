@@ -3,12 +3,12 @@
     data-fr="{{ url_for('legal_page') }}" data-en="{{ url_for('legal_page', language='en') }}"
     data-es="{{ url_for('legal_page', language='es') }}">{{ text }}</a>
 {%- endmacro %}
-{% macro color_inputs(id, name, value, hex_label, hex_key, disabled=False) -%}
+{% macro color_inputs(id, name, value, hex_label, hex_key, disabled=False, description=None) -%}
   <div class="color-control">
-    <input id="{{ id }}"{% if name %} name="{{ name }}"{% else %} aria-labelledby="{{ id }}-label"{% endif %} type="color" value="{{ value | lower }}"{% if disabled %} disabled{% endif %}>
+    <input id="{{ id }}"{% if name %} name="{{ name }}"{% else %} aria-labelledby="{{ id }}-label"{% endif %} type="color" value="{{ value | lower }}"{% if disabled %} disabled{% endif %}{% if description %} aria-describedby="{{ description }}"{% endif %}>
     <input id="{{ id }}-hex" class="color-hex" type="text" value="{{ value | upper }}"
       maxlength="7" pattern="#[0-9a-fA-F]{6}" aria-label="{{ hex_label }}"
-      data-i18n-aria-label="{{ hex_key }}" autocomplete="off" spellcheck="false"{% if disabled %} disabled{% endif %}>
+      data-i18n-aria-label="{{ hex_key }}" autocomplete="off" spellcheck="false"{% if disabled %} disabled{% endif %}{% if description %} aria-describedby="{{ description }}"{% endif %}>
   </div>
 {%- endmacro %}
 {% macro phone_fields(id, name, label, label_key, required=False) -%}
@@ -104,13 +104,6 @@
     {% include 'site_header.html' %}
 
     <main class="layout home-layout">
-      <section class="hero">
-        <h1 data-i18n="hero.title">Cr&eacute;ez un QR code personnalis&eacute;.</h1>
-        <p class="lede" data-i18n="hero.lede">
-          Ajoutez votre contenu et t&eacute;l&eacute;chargez votre QR code en PNG ou SVG.
-        </p>
-      </section>
-
       <section class="panel workspace">
         <form id="qr-form" class="form" action="{{ url_for('create_qr_code') }}" method="post" enctype="multipart/form-data">
           <p class="hint form-privacy">
@@ -419,18 +412,24 @@
 
                     <div class="field">
                       <label for="border-size" data-i18n="advanced.border">Marge autour du QR code</label>
-                      <select id="border-size" name="border_size">
+                      <select id="border-size" name="border_size" aria-describedby="margin-warning">
                         <option value="small" data-i18n="border.small">Petite</option>
                         <option value="standard" selected data-i18n="border.standard">Standard</option>
                         <option value="large" data-i18n="border.large">Large</option>
                       </select>
+                      <p id="margin-warning" class="readability-warning" role="status" hidden></p>
                     </div>
                   </div>
                 </div>
               </details>
 
               <details class="option-section option-section--colors">
-                <summary data-i18n="colors.legend">Couleurs</summary>
+                <summary>
+                  <span data-i18n="colors.legend">Couleurs</span>
+                  <span id="summary-colors" class="option-summary-preview" role="img">
+                    <span class="summary-swatch"></span><span class="summary-swatch"></span><span class="summary-swatch"></span>
+                  </span>
+                </summary>
                 <div class="option-section-content">
                   <div class="field">
                     <label for="color-mode" data-i18n="colors.mode">Mode de couleur</label>
@@ -447,7 +446,7 @@
                     <div class="field color-field">
                       <label for="foreground-color" data-i18n="colors.foreground">Couleur du QR code</label>
                       {{ color_inputs('foreground-color', 'foreground_color', '#000000',
-                        'Code hexadécimal de la couleur du QR code', 'colors.foregroundHexAria') }}
+                        'Code hexadécimal de la couleur du QR code', 'colors.foregroundHexAria', description='contrast-warning') }}
                     </div>
 
                     <div id="secondary-color-field" class="field color-field" hidden>
@@ -468,15 +467,21 @@
                       id="transparent-background"
                       name="transparent_background"
                       type="checkbox"
+                      aria-describedby="transparency-warning"
                     >
                     <span data-i18n="colors.transparent">Fond transparent</span>
                   </label>
+                  <p id="transparency-warning" class="readability-warning" role="status" hidden></p>
                   <div id="color-delight" class="delight-message delight-message--inline" aria-live="polite" hidden></div>
+                  <p id="contrast-warning" class="readability-warning" role="status" hidden></p>
                 </div>
               </details>
 
               <details class="option-section option-section--shapes">
-                <summary data-i18n="shapes.legend">Formes</summary>
+                <summary>
+                  <span data-i18n="shapes.legend">Formes</span>
+                  <span id="summary-shape" class="option-summary-preview" role="img"></span>
+                </summary>
                 <div class="option-section-content">
                   <label class="checkbox-field">
                     <input type="checkbox" id="show-shape-names">
@@ -489,7 +494,13 @@
               </details>
 
               <details class="option-section option-section--logo">
-                <summary data-i18n="logo.legend">Logo</summary>
+                <summary>
+                  <span data-i18n="logo.legend">Logo</span>
+                  <span class="option-summary-preview">
+                    <span id="summary-no-logo">—</span>
+                    <img id="summary-logo" alt="" hidden>
+                  </span>
+                </summary>
                 <div class="option-section-content">
                   <div class="logo-grid logo-presets" role="group" aria-label="Logos intégrés" data-i18n-aria-label="logo.catalog">
                     {% for key, label in [
@@ -549,6 +560,7 @@
                       id="logo-size"
                       name="logo_size"
                       type="range"
+                      aria-describedby="logo-size-warning"
                       min="10"
                       max="30"
                       step="1"
@@ -556,12 +568,20 @@
                       disabled
                     >
                     <output id="logo-size-output" for="logo-size">22%</output>
+                    <p id="logo-size-warning" class="readability-warning" role="status" hidden></p>
                   </div>
                 </div>
               </details>
 
               <details class="option-section option-section--frame">
-                <summary data-i18n="frame.legend">Cadre</summary>
+                <summary>
+                  <span data-i18n="frame.legend">Cadre</span>
+                  <span id="summary-frame" class="option-summary-preview">
+                    <span id="summary-frame-model" role="img"></span>
+                    <span id="summary-frame-color" class="summary-swatch" role="img" hidden></span>
+                    <span id="summary-frame-text" class="frame-summary-text"></span>
+                  </span>
+                </summary>
                 <div class="option-section-content">
                   {{ shape_picker('frame-style', 'frame_style', 'frame.choices', 'Modèle', frame_choices, text_first=True) }}
                   <div id="frame-color-options" class="field color-field" hidden>
@@ -681,8 +701,6 @@
             </div>
           </details>
 
-          <ul id="readability-warnings" class="readability-warnings" aria-live="polite" hidden></ul>
-
           <button id="submit-button" class="button" type="submit" form="qr-form">
             <span class="js-only" data-i18n="buttons.generate">G&eacute;n&eacute;rer un aper&ccedil;u</span>
             <span class="native-only">Télécharger le QR code</span>
@@ -693,9 +711,7 @@
           <div class="preview-heading">
             <h2 id="preview-title" class="preview-title" tabindex="-1" data-i18n="preview.title">Aper&ccedil;u</h2>
             <span id="preview-outdated" class="preview-outdated" data-i18n="preview.outdated" hidden>Aper&ccedil;u &agrave; actualiser</span>
-          </div>
-          <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true" data-i18n="status.initial">
-            Pr&ecirc;t &agrave; g&eacute;n&eacute;rer.
+            <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
           </div>
           <div class="result-body">
             <div class="preview-frame">
@@ -708,7 +724,7 @@
                   height="280"
                 >
               </div>
-              <p class="preview-empty hint" data-i18n="preview.empty">Ajoutez votre contenu, puis générez le QR code.</p>
+              <p class="preview-empty hint" data-i18n="preview.empty">Le QR code s’affichera ici après la génération.</p>
             </div>
             <div class="preview-actions">
               <button id="download-button" class="preview-button preview-button--download" type="button" disabled>

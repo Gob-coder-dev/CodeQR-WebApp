@@ -82,6 +82,15 @@
       return hasWhite && hasRed && hasBlue;
     }
 
+    function foregroundMatchesBackground() {
+      if (elements.backgroundColorField.disabled) {
+        return false;
+      }
+
+      const foreground = readColor(elements.foregroundColorField, elements.foregroundHexField);
+      return foreground !== null && foreground === readColor(elements.backgroundColorField, elements.backgroundHexField);
+    }
+
     function isColorControl(control) {
       return colorControls.has(control);
     }
@@ -104,6 +113,7 @@
     return {
       contrastingInk,
       fields,
+      foregroundMatchesBackground,
       hasFrenchPalette,
       hasLowContrast,
       isColorControl,

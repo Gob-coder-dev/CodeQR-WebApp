@@ -42,7 +42,7 @@
       elements.copyButton.disabled = true;
     }
 
-    async function setCurrentPreview(blob, signal, transparent) {
+    async function setCurrentPreview(blob, signal, transparent, animatePreview) {
       const url = window.URL.createObjectURL(blob);
       try {
         await loadImage(url);
@@ -58,6 +58,12 @@
         elements.previewOutdated.hidden = true;
         elements.downloadButton.disabled = false;
         elements.copyButton.disabled = false;
+        if (animatePreview && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+          elements.previewImage.animate([{ opacity: 0.8 }, { opacity: 1 }], {
+            duration: 150,
+            easing: getComputedStyle(elements.previewImage).getPropertyValue("--press-ease").trim(),
+          });
+        }
         if (previous) {
           window.URL.revokeObjectURL(previous.url);
         }

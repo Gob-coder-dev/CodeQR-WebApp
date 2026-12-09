@@ -144,7 +144,7 @@ def test_downloaded_preview_matches_current_inputs(browser, app_url):
         page.locator(".export-options > summary").click()
         page.locator("#output-format").select_option("svg")
         page.locator("#border-size").select_option("small")
-        expect(page.locator("#readability-warnings")).to_contain_text("four modules")
+        expect(page.locator("#border-size")).to_have_accessible_description("Leave a margin of at least four modules for reliable scanning.")
         page.locator(".option-section--format > summary").click()
         page.locator("#submit-button").click()
         expect(page.locator("#preview-outdated")).to_be_hidden()
@@ -308,7 +308,7 @@ def test_solid_logo_color_survives_saved_style_and_can_revert_to_original(browse
 
 
 def test_invalid_email_has_a_field_error_then_can_be_corrected(browser, app_url):
-    with browser.new_page(locale="fr-FR", viewport={"width": 390, "height": 844}) as page:
+    with browser.new_page(locale="fr-FR", viewport={"width": 390, "height": 640}) as page:
         page.goto(app_url)
         page.locator("#qr-type").select_option("email")
         email = page.locator("#email-to")
@@ -680,7 +680,7 @@ def test_shape_samples_support_keyboard_selection_and_reset(browser, app_url):
         center.get_by_role("radio", name="Croix diagonale").check()
         expect(modules.locator(".shape-illustration").first).to_be_visible()
         expect(eyes.locator(".shape-illustration").first).to_be_visible()
-        expect(page.locator("#readability-warnings")).to_contain_text("repères personnalisés")
+        expect(page.locator(".readability-warning:not([hidden])")).to_have_count(0)
         assert page.locator("#qr-form").evaluate(
             "(form) => ['module_style', 'eye_style', 'eye_center'].map(name => new FormData(form).get(name))"
         ) == ["ellipse", "sculpted", "saltire"]
@@ -807,35 +807,90 @@ def test_site_link_easter_eggs_use_the_current_origin(browser, app_url):
         expect(message).to_be_hidden()
 
 
+def test_contextual_easter_eggs_in_editor_sections(browser, app_url):
+    with browser.new_page(locale="fr-FR") as page:
+        page.goto(app_url)
+
+        def check(target, key):
+            message = page.evaluate(
+                "(key) => qrLanguageConfig.translations[document.documentElement.lang]['delight.' + key]", key
+            )
+            expect(page.locator(f"#{target}-delight")).to_have_text(message)
+            expect(page.locator(f"#{target}-delight")).to_be_visible()
+
+        text = page.locator("#text")
+        for value, key in (
+            ("https://youtu.be/dQw4w9WgXcQ", "rickGive"),
+            ("https://www.google.com/search?q=qr+code", "google"),
+            ("https://teampeps.fr/", "teamPeps"),
+            ("42", "answer42"),
+            ("bonjour", "hello"),
+        ):
+            text.fill(value)
+            check("content", key)
+
+        page.locator(".export-options > summary").click()
+        filename = page.locator("#filename")
+        for value, key in (("rickroll", "rickGive"), ("secret", "secret"), ("test", "test"), ("qr-code", "defaultFile")):
+            filename.fill(value)
+            check("filename", key)
+        text.fill("https://youtu.be/dQw4w9WgXcQ")
+        filename.fill("rickroll")
+        check("filename", "rickDown")
+
+        page.locator("#qr-type").select_option("contact")
+        page.locator("#contact-first-name").fill("François")
+        page.locator("#contact-org").fill("Clair Obscur")
+        check("contact", "clairObscur")
+        page.locator("#qr-type").select_option("wifi")
+        page.locator("#wifi-ssid").fill("liber-tea")
+        page.locator("#wifi-password").fill("up right down down down")
+        check("wifi", "helldivers")
+
+        page.locator(".advanced-options > summary").click()
+        page.locator(".option-section--colors > summary").click()
+        foreground = page.locator("#foreground-color-hex")
+        foreground.fill("#FFFFFF")
+        check("color", "hiddenQr")
+        expect(page.locator(".option-section--colors #color-delight + #contrast-warning")).to_be_visible()
+        page.locator("#color-mode").select_option("horizontal")
+        foreground.fill("#0055A4")
+        page.locator("#foreground-color-2-hex").fill("#EF4135")
+        check("color", "france")
+        for _ in range(10):
+            page.locator("#reset-options").click()
+        check("reset", "reset")
+
+
 def test_theme_follows_system_and_remembers_manual_choice_in_cookie(browser, app_url):
     with browser.new_page(locale="fr-FR", color_scheme="dark", viewport={"width": 390, "height": 844}) as page:
         page.goto(app_url)
         body = page.locator("body")
         toggle = page.get_by_role("button", name="Thème sombre")
-        expect(body).to_have_css("background-color", "rgb(27, 26, 24)")
+        expect(body).to_have_css("background-color", "rgb(23, 23, 25)")
         expect(toggle).to_have_attribute("aria-pressed", "true")
         expect(toggle.locator(".theme-sun")).to_be_visible()
         assert not page.context.cookies()
 
         page.emulate_media(color_scheme="light")
-        expect(body).to_have_css("background-color", "rgb(247, 245, 239)")
+        expect(body).to_have_css("background-color", "rgb(250, 250, 248)")
         expect(toggle).to_have_attribute("aria-pressed", "false")
         expect(toggle.locator(".theme-moon")).to_be_visible()
         assert not page.context.cookies()
 
         toggle.press("Enter")
-        expect(body).to_have_css("background-color", "rgb(27, 26, 24)")
+        expect(body).to_have_css("background-color", "rgb(23, 23, 25)")
         assert [(cookie["name"], cookie["value"]) for cookie in page.context.cookies()] == [("qr_theme", "dark")]
         page.reload()
-        expect(body).to_have_css("background-color", "rgb(27, 26, 24)")
+        expect(body).to_have_css("background-color", "rgb(23, 23, 25)")
         expect(toggle).to_have_attribute("aria-pressed", "true")
 
         page.emulate_media(color_scheme="dark")
         toggle.click()
-        expect(body).to_have_css("background-color", "rgb(247, 245, 239)")
+        expect(body).to_have_css("background-color", "rgb(250, 250, 248)")
         assert [(cookie["name"], cookie["value"]) for cookie in page.context.cookies()] == [("qr_theme", "light")]
         page.reload()
-        expect(body).to_have_css("background-color", "rgb(247, 245, 239)")
+        expect(body).to_have_css("background-color", "rgb(250, 250, 248)")
         expect(toggle).to_have_attribute("aria-pressed", "false")
 
 

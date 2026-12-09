@@ -35,7 +35,6 @@ const elements = {
   logoSizeField: document.querySelector("#logo-size"),
   logoSizeOutput: document.querySelector("#logo-size-output"),
   resetOptionsButton: document.querySelector("#reset-options"),
-  readabilityWarnings: document.querySelector("#readability-warnings"),
   preview: document.querySelector("#preview"),
   previewImage: document.querySelector("#preview-image"),
   previewFrame: document.querySelector(".preview-frame"),
@@ -57,6 +56,15 @@ const i18n = QRApp.createI18n({
   elements,
 });
 const colorUtils = QRApp.createColorUtils({ elements });
+const colorSummary = document.querySelector("#summary-colors");
+const shapeSummary = document.querySelector("#summary-shape");
+const logoSummary = document.querySelector("#summary-logo");
+const noLogoSummary = document.querySelector("#summary-no-logo");
+const selectedLogoImage = document.querySelector("#selected-logo-preview");
+const frameSummaryModel = document.querySelector("#summary-frame-model");
+const frameSummaryColor = document.querySelector("#summary-frame-color");
+const frameSummaryText = document.querySelector("#summary-frame-text");
+const frameText = document.querySelector("#frame-text");
 const previewController = QRApp.createPreview({
   elements,
   setStatus: i18n.setStatus,
@@ -87,6 +95,7 @@ const savedStyles = QRApp.createSavedStyles({
     logoPicker.cancelSelection();
     clearErrorStatus();
     invalidatePreview();
+    updateOptionSummaries();
     delights.evaluate();
   },
 });
@@ -99,10 +108,66 @@ i18n.addApplyListener(() => {
   logoPicker.updateSelection(formOptions.getLogoFile(), elements.logoField.files.length > 0);
   formOptions.updateReadabilityWarnings();
   savedStyles.updateText();
+  updateOptionSummaries();
   delights.evaluate();
 });
 
 let pendingRequest = null;
+let pointerSubmission = false;
+
+function updateOptionSummaries() {
+  const { foregroundColor, foregroundColor2, backgroundColor } = colorUtils.fields;
+  const colors = [foregroundColor, foregroundColor2, backgroundColor]
+    .map(([picker, hex]) => colorUtils.normalizeHexColor(hex.value) ?? picker.value);
+  const [foreground, secondary, background] = colorSummary.children;
+  foreground.style.backgroundColor = colors[0];
+  secondary.style.backgroundColor = colors[1];
+  secondary.hidden = !colorUtils.usesGradientColor();
+  const transparent = elements.backgroundColorField.disabled;
+  background.style.backgroundColor = transparent ? "" : colors[2];
+  background.toggleAttribute("data-transparent", transparent);
+  colorSummary.setAttribute("aria-label", [
+    colors[0],
+    ...(secondary.hidden ? [] : [colors[1]]),
+    transparent ? i18n.translate("colors.transparent") : colors[2],
+  ].join(", "));
+
+  const choice = document.querySelector("#module-style input:checked").closest("label");
+  if (shapeSummary.dataset.choice !== choice.title) {
+    shapeSummary.replaceChildren(choice.querySelector("svg").cloneNode(true));
+    shapeSummary.dataset.choice = choice.title;
+    shapeSummary.setAttribute("aria-label", choice.title);
+  }
+
+  const source = selectedLogoImage.getAttribute("src");
+  logoSummary.hidden = !source;
+  noLogoSummary.hidden = Boolean(source);
+  noLogoSummary.textContent = i18n.translate("logo.none");
+  if (source) {
+    logoSummary.src = source;
+    logoSummary.alt = i18n.translate("logo.legend");
+  } else {
+    logoSummary.removeAttribute("src");
+  }
+
+  const frame = document.querySelector("#frame-style input:checked");
+  const frameChoice = frame.closest("label");
+  const frameName = frameChoice.querySelector(".shape-label").textContent;
+  if (frameSummaryModel.dataset.style !== frame.value) {
+    const sample = frameChoice.querySelector("svg");
+    frameSummaryModel.replaceChildren(sample ? sample.cloneNode(true) : frameName);
+    frameSummaryModel.dataset.style = frame.value;
+  }
+  if (frame.value === "none") {
+    frameSummaryModel.textContent = frameName;
+  }
+  frameSummaryModel.setAttribute("aria-label", frameName);
+  frameSummaryColor.hidden = !frame.hasAttribute("data-frame-color");
+  const frameColor = colorUtils.normalizeHexColor(elements.frameHexField.value) ?? elements.frameColorField.value;
+  frameSummaryColor.style.backgroundColor = frameColor;
+  frameSummaryColor.setAttribute("aria-label", frameColor);
+  frameSummaryText.textContent = frame.hasAttribute("data-frame-caption") ? frameText.value.trim() : "";
+}
 
 function invalidatePreview() {
   if (!pendingRequest && elements.preview.hidden) {
@@ -118,6 +183,8 @@ function invalidatePreview() {
 
 async function handleSubmit(event) {
   event.preventDefault();
+  const animatePreview = pointerSubmission;
+  pointerSubmission = false;
 
   if (pendingRequest || !formOptions.validateBeforeSubmit()) {
     return;
@@ -132,14 +199,15 @@ async function handleSubmit(event) {
 
   try {
     const blob = await qrApi.generateQrCode(controller.signal, formOptions.getLogoFile());
-    if (pendingRequest === controller && await previewController.setCurrentPreview(blob, controller.signal, transparent)) {
+    if (pendingRequest === controller &&
+        await previewController.setCurrentPreview(blob, controller.signal, transparent, animatePreview)) {
       i18n.setStatus("status.previewReady", "success");
       editorLayout.revealPreview(submitFocus);
     }
   } catch (error) {
     if (pendingRequest === controller) {
       if (formOptions.showGenerationError(error.message)) {
-        i18n.setStatus(elements.preview.hidden ? "status.initial" : "status.outdated");
+        i18n.setStatus(elements.preview.hidden ? "" : "status.outdated");
       } else {
         i18n.setStatus(error.message || "errors.unexpected", "error");
       }
@@ -154,12 +222,13 @@ async function handleSubmit(event) {
 
 function clearErrorStatus() {
   if (elements.statusBox.dataset.state === "error") {
-    i18n.setStatus("status.ready", "info");
+    i18n.setStatus(elements.preview.hidden ? "" : "status.ready", "info");
   }
 }
 
 function applyLogo(file) {
   formOptions.setLogoFile(file);
+  updateOptionSummaries();
   clearErrorStatus();
   invalidatePreview();
   formOptions.updateReadabilityWarnings();
@@ -185,9 +254,28 @@ function handleFormActivity(event) {
 }
 
 elements.form.noValidate = true;
+elements.submitButton.addEventListener("click", (event) => {
+  pointerSubmission = event.detail > 0;
+});
 elements.form.addEventListener("submit", handleSubmit);
 elements.form.addEventListener("input", handleFormActivity);
 elements.form.addEventListener("change", handleFormActivity);
+const advancedOptions = elements.form.querySelector(".advanced-options");
+advancedOptions.addEventListener("change", (event) => {
+  if (!event.target.matches('input[type="text"]')) {
+    updateOptionSummaries();
+  }
+});
+advancedOptions.addEventListener("focusout", (event) => {
+  if (event.target.matches('input[type="text"]')) {
+    updateOptionSummaries();
+  }
+});
+advancedOptions.addEventListener("toggle", (event) => {
+  if (!event.target.open) {
+    updateOptionSummaries();
+  }
+}, true);
 editorLayout.exportOptions.addEventListener("input", handleFormActivity);
 editorLayout.exportOptions.addEventListener("change", handleFormActivity);
 elements.qrTypeField.addEventListener("change", () => {
@@ -197,10 +285,14 @@ elements.qrTypeField.addEventListener("change", () => {
 });
 elements.wifiSecurityField.addEventListener("change", formOptions.updateQrTypeFields);
 for (const [picker, hex] of Object.values(colorUtils.fields)) {
-  picker.addEventListener("input", () => colorUtils.syncHexFromPicker(picker, hex));
+  picker.addEventListener("input", () => {
+    colorUtils.syncHexFromPicker(picker, hex);
+    delights.evaluate();
+  });
   picker.addEventListener("change", delights.evaluate);
   picker.addEventListener("blur", delights.evaluate);
   hex.addEventListener("change", delights.evaluate);
+  hex.addEventListener("input", delights.evaluate);
   hex.addEventListener("blur", () => {
     colorUtils.syncPickerFromHex(picker, hex);
     delights.evaluate();
@@ -226,6 +318,7 @@ elements.resetOptionsButton.addEventListener("click", () => {
   logoPicker.cancelSelection();
   invalidatePreview();
   formOptions.resetAdvancedOptions();
+  updateOptionSummaries();
   savedStyles.updateLogoAvailability();
   savedStyles.updateSaveAvailability();
   delights.registerResetClick();

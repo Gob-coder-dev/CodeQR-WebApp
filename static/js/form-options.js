@@ -122,6 +122,8 @@
     let correctionWithoutLogo = defaultOptions.errorCorrection;
     let fieldError = null;
     const errorFields = {
+      "backend.invalidQuality": elements.qualityField,
+      "backend.invalidErrorCorrection": elements.errorCorrectionField,
       "validation.latitude": latitude,
       "validation.longitude": longitude,
       "backend.lowContrast": elements.foregroundHexField,
@@ -180,7 +182,9 @@
     }
 
     function showGenerationError(key) {
-      const field = errorFields[key];
+      const field = key === "backend.capacity"
+        ? elements.form.querySelector(contentRequirements[elements.qrTypeField.value].selector)
+        : errorFields[key];
       if (!field || field.disabled) {
         return false;
       }
@@ -411,38 +415,21 @@
     }
 
     function updateReadabilityWarnings() {
-      const messages = [];
       const hasFrame = optionFields.frameStyle.value !== "none";
-      if (colorUtils.hasLowContrast() && fieldError?.key !== "backend.lowContrast") {
-        messages.push("readability.contrast");
+      const warnings = [
+        ["contrast-warning", "readability.contrast", colorUtils.hasLowContrast() && fieldError?.key !== "backend.lowContrast"],
+        ["transparency-warning", "readability.transparent", elements.transparentBackgroundField.checked && !hasFrame],
+        ["margin-warning", "readability.margin", elements.borderSizeField.value === "small" && !hasFrame],
+        ["logo-size-warning", "readability.logo", logoFile && Number(elements.logoSizeField.value) > 22],
+      ];
+      for (const [id, key, show] of warnings) {
+        const warning = elements.form.querySelector("#" + id);
+        const text = show ? translate(key) : "";
+        warning.hidden = !show;
+        if (warning.textContent !== text) {
+          warning.textContent = text;
+        }
       }
-      if (elements.transparentBackgroundField.checked && !hasFrame) {
-        messages.push("readability.transparent");
-      }
-      if (elements.borderSizeField.value === "small" && !hasFrame) {
-        messages.push("readability.margin");
-      }
-      if (!["square", "rounded", "match"].includes(optionFields.eyeStyle.value) ||
-          !["auto", "square"].includes(optionFields.eyeCenter.value)) {
-        messages.push("readability.eyes");
-      }
-      if (logoFile && Number(elements.logoSizeField.value) > 22) {
-        messages.push("readability.logo");
-      }
-
-      const warnings = elements.readabilityWarnings;
-      const labels = messages.map((message) => translate(message));
-      const previousLabels = Array.from(warnings.children, (item) => item.textContent);
-      if (labels.length === previousLabels.length && labels.every((label, index) => label === previousLabels[index])) {
-        return;
-      }
-
-      warnings.hidden = labels.length === 0;
-      warnings.replaceChildren(...labels.map((label) => {
-        const item = document.createElement("li");
-        item.textContent = label;
-        return item;
-      }));
     }
 
     function validateBeforeSubmit() {

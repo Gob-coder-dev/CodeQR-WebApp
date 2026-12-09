@@ -11,10 +11,9 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.hero,
 .panel {
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-soft);
   border-radius: 28px;
   box-shadow: var(--shadow);
   backdrop-filter: blur(10px);
@@ -26,12 +25,17 @@
 }
 
 .hero {
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  backdrop-filter: none;
-  align-self: start;
+  width: min(var(--page-width), calc(100% - 32px));
+  margin-inline: auto;
+  padding-block: 4px 20px;
+}
+
+.site-header:has(.hero) {
+  background:
+    radial-gradient(ellipse at 86% 28%, light-dark(#C6D5F5, #394773), transparent 55%),
+    radial-gradient(ellipse at 100% 100%, light-dark(#F5BD94, #684536), transparent 38%),
+    light-dark(#F5F5F1, #252529);
+  border-block-end: 1px solid light-dark(#DDDDE0, #49494F);
 }
 
 .panel {
@@ -65,7 +69,7 @@ h1 {
 }
 
 @media (max-width: 420px) {
-  .home-layout h1 {
+  .hero h1 {
     font-size: clamp(1.75rem, 8vw, 2rem);
     min-block-size: 2lh;
     text-wrap: balance;
@@ -100,7 +104,7 @@ h1 {
   .workspace > * {
     min-width: 0;
     padding: clamp(20px, 2.5vw, 32px);
-    border: 1px solid var(--line);
+    border: 1px solid var(--line-soft);
     border-radius: 28px;
     background: var(--panel);
     box-shadow: var(--shadow);
