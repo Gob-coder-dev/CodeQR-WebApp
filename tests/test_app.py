@@ -62,7 +62,7 @@ def test_index_page_renders():
     assert b"error-correction" in response.data
     assert b"border-size" in response.data
     assert b"margin-warning" in response.data
-    assert b"/static/icon.png" in response.data
+    assert b"/static/qr-favicon.png" in response.data
     assert b"content-delight" in response.data
     assert b"contact-delight" in response.data
     assert b"wifi-delight" in response.data
