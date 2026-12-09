@@ -807,6 +807,43 @@ def test_site_link_easter_eggs_use_the_current_origin(browser, app_url):
         expect(message).to_be_hidden()
 
 
+def test_palette_suggestions_apply_and_undo_without_changing_content(browser, app_url):
+    with browser.new_page(locale="fr-FR", viewport={"width": 390, "height": 844}) as page:
+        page.goto(app_url)
+        page.locator("#text").fill("https://example.org")
+        page.locator(".advanced-options > summary").click()
+        page.locator(".option-section--colors > summary").click()
+        foreground = page.locator("#foreground-color-hex")
+        background = page.locator("#background-color-hex")
+        foreground.fill("#6D83B5")
+        background.fill("#A4B5DB")
+
+        trigger = page.get_by_role("button", name="Suggérer des corrections")
+        choices = page.locator("#palette-choices")
+        trigger.click()
+        expect(choices.get_by_role("button")).to_have_count(3)
+        expect(choices.get_by_role("button").first).to_contain_text("Équilibrer toute la palette")
+        choices.get_by_role("button", name="Conserver la couleur du QR").click()
+        expect(foreground).to_have_value("#6D83B5")
+        expect(background).not_to_have_value("#A4B5DB")
+        expect(page.locator("#contrast-warning")).to_be_hidden()
+        expect(page.locator("#text")).to_have_value("https://example.org")
+        page.locator("#submit-button").click()
+        expect(page.locator("#preview-image")).to_be_visible()
+        page.get_by_role("button", name="Annuler la correction").click()
+        expect(background).to_have_value("#A4B5DB")
+        expect(page.locator("#contrast-warning")).to_be_visible()
+        expect(page.locator("#download-button")).to_be_disabled()
+
+        page.locator("#color-mode").select_option("horizontal")
+        page.locator("#foreground-color-2-hex").fill("#7995C1")
+        trigger.click()
+        expect(choices.get_by_role("button")).to_have_count(4)
+        choices.get_by_role("button", name="Conserver la couleur secondaire").click()
+        expect(page.locator("#foreground-color-2-hex")).to_have_value("#7995C1")
+        expect(page.locator("#contrast-warning")).to_be_hidden()
+
+
 def test_contextual_easter_eggs_in_editor_sections(browser, app_url):
     with browser.new_page(locale="fr-FR") as page:
         page.goto(app_url)

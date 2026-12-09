@@ -474,6 +474,17 @@
                   <p id="transparency-warning" class="readability-warning" role="status" hidden></p>
                   <div id="color-delight" class="delight-message delight-message--inline" aria-live="polite" hidden></div>
                   <p id="contrast-warning" class="readability-warning" role="status" hidden></p>
+                  <div class="palette-suggestions" data-palette-suggestions data-url="{{ url_for('suggest_qr_palette') }}" hidden>
+                    <div class="palette-destination field" hidden>
+                      <label for="palette-surface" data-i18n="palette.surface">Fond de destination</label>
+                      <input type="color" id="palette-surface" value="#ffffff">
+                    </div>
+                    <button class="secondary-button" id="palette-suggest" type="button" aria-expanded="false"
+                      aria-controls="palette-choices" data-i18n="palette.suggest" hidden>Suggérer des corrections</button>
+                    <div id="palette-choices" class="palette-choices" hidden></div>
+                    <p class="hint palette-status" role="status" aria-atomic="true"></p>
+                    <button class="secondary-button" id="palette-undo" type="button" data-i18n="palette.undo" hidden>Annuler la correction</button>
+                  </div>
                 </div>
               </details>
 
@@ -790,6 +801,7 @@
     <script src="{{ url_for('static', filename='js/language.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/i18n.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/color-utils.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/palette-suggestions.js') }}" defer></script>
     {# libphonenumber-js 1.13.18, MIT license alongside the bundle. #}
     <script src="{{ url_for('static', filename='vendor/libphonenumber/libphonenumber-min.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/form-options.js') }}" defer></script>

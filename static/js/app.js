@@ -96,6 +96,18 @@ const savedStyles = QRApp.createSavedStyles({
     clearErrorStatus();
     invalidatePreview();
     updateOptionSummaries();
+    paletteSuggestions.refresh();
+    delights.evaluate();
+  },
+});
+
+const paletteSuggestions = QRApp.createPaletteSuggestions({
+  colorUtils,
+  translate: i18n.translate,
+  onSurfaceChange: formOptions.updateReadabilityWarnings,
+  onApply() {
+    elements.foregroundHexField.dispatchEvent(new Event("input", { bubbles: true }));
+    updateOptionSummaries();
     delights.evaluate();
   },
 });
@@ -109,6 +121,7 @@ i18n.addApplyListener(() => {
   formOptions.updateReadabilityWarnings();
   savedStyles.updateText();
   updateOptionSummaries();
+  paletteSuggestions.refresh(true);
   delights.evaluate();
 });
 
@@ -238,13 +251,14 @@ function applyLogo(file) {
 }
 
 function handleFormActivity(event) {
-  if (event.target.closest("#saved-style-dialog, #logo-color-options, #location-map-picker") ||
+  if (event.target.closest("#saved-style-dialog, #logo-color-options, #location-map-picker, [data-palette-suggestions]") ||
       event.target === elements.filenameField || event.target.id === "show-shape-names") {
     return;
   }
   clearErrorStatus();
   invalidatePreview();
   formOptions.updateReadabilityWarnings();
+  paletteSuggestions.refresh();
   savedStyles.updateSaveAvailability();
   if (colorUtils.isColorControl(event.target)) {
     return;
@@ -319,6 +333,7 @@ elements.resetOptionsButton.addEventListener("click", () => {
   invalidatePreview();
   formOptions.resetAdvancedOptions();
   updateOptionSummaries();
+  paletteSuggestions.refresh();
   savedStyles.updateLogoAvailability();
   savedStyles.updateSaveAvailability();
   delights.registerResetClick();

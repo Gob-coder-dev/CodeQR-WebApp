@@ -745,6 +745,42 @@ input[type="file"] {
   line-height: 1.5;
 }
 
+.palette-suggestions,
+.palette-choices {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.palette-status:empty {
+  position: absolute;
+}
+
+.palette-choices,
+.palette-choice {
+  width: 100%;
+}
+
+.palette-choices .palette-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 44px;
+  border-radius: 12px;
+  text-align: start;
+}
+
+.palette-swatches {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.palette-destination {
+  grid-template-columns: minmax(0, 1fr) 54px;
+  align-items: center;
+}
+
 .saved-style-actions {
   display: flex;
   flex-wrap: wrap;

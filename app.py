@@ -22,7 +22,8 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from qr_code.frame_text import FRAME_FONT_GROUPS, FRAME_FONTS, MAX_FRAME_FONT_BYTES, MAX_FRAME_TEXT, caption_svg
 from qr_code.frames import DEFAULT_FRAME_COLOR, FRAME_TEMPLATES, frame_sample
 from qr_code.module_patterns import MODULE_PATTERNS, pattern_sample_path
-from qr_code.options import MODULE_STYLE_ALIASES
+from qr_code.options import MODULE_STYLE_ALIASES, normalize_hex_color
+from qr_code.palette import suggest_palettes
 from qr_code.payload import build_qr_payload
 from qr_code.rendering import svg_shapes_from_grid
 from qr_code.service import QRCodeRequestError, build_download_name, generate_qr_file
@@ -250,6 +251,23 @@ def create_app(*, max_concurrent_renders: int = DEFAULT_CONCURRENT_RENDERS) -> F
             as_attachment=True,
             download_name=download_name,
         )
+
+    @app.post("/api/qr-palette")
+    def suggest_qr_palette():
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            abort(400)
+        colors = payload.get("colors")
+        transparent = payload.get("transparent", False)
+        if (not isinstance(colors, list) or len(colors) not in (2, 3)
+                or not all(isinstance(color, str) and len(color) == 7 for color in colors)
+                or not isinstance(transparent, bool)):
+            abort(400)
+        try:
+            palette = tuple(normalize_hex_color(color, "", "Color") for color in colors)
+        except QRCodeRequestError:
+            abort(400)
+        return jsonify(suggest_palettes(palette, fixed_background=transparent))
 
     @app.post("/api/qr-code")
     def create_qr_code():

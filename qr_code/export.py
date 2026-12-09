@@ -27,7 +27,6 @@ from qr_code.options import (
     MAX_PNG_DIMENSION,
     QRCodeRequestError,
     color_to_hex,
-    contrast_ratio,
     normalize_hex_color,
     parse_bool,
     resolve_border_size,
@@ -37,6 +36,7 @@ from qr_code.options import (
     resolve_logo_size_ratio,
     resolve_module_style,
 )
+from qr_code.palette import has_qr_contrast
 from qr_code.rendering import (
     MODULE_DRAWERS,
     artistic_module_tiles,
@@ -121,16 +121,8 @@ def prepare_qr(
     color_mode = resolve_color_mode(color_mode)
     if not transparent:
         colors = (foreground,) if color_mode == "solid" else (foreground, foreground_2)
-        if any(contrast_ratio(color, background) < 3 for color in colors):
+        if not has_qr_contrast(colors, background):
             raise QRCodeRequestError("QR color and background color need more contrast.")
-        if color_mode != "solid":
-            # A blend can lose contrast between two readable endpoint colors.
-            ramp = (
-                tuple((start * (255 - step) + end * step) // 255 for start, end in zip(foreground, foreground_2))
-                for step in range(1, 255)
-            )
-            if any(contrast_ratio(color, background) < 3 for color in ramp):
-                raise QRCodeRequestError("QR color and background color need more contrast.")
 
     module_style = resolve_module_style(module_style, MODULE_DRAWERS)
     eye_style = effective_eye_style(eye_style, module_style)

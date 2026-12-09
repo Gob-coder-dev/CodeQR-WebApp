@@ -119,6 +119,40 @@ def test_legal_notice_renders_configured_privacy_contact(monkeypatch):
     assert "restent à compléter" not in response.text
 
 
+@pytest.mark.parametrize("colors, color_mode, intents", [
+    (["#6D83B5", "#A4B5DB"], "solid", ("foreground", "background")),
+    (["#6D83B5", "#7995C1", "#A4B5DB"], "horizontal", ("foreground", "secondary", "background")),
+])
+def test_suggested_qr_palettes_pass_generation_and_preserve_pinned_colors(colors, color_mode, intents):
+    client = create_app().test_client()
+    response = client.post("/api/qr-palette", json={"colors": colors})
+    assert response.status_code == 200
+    suggestions = response.get_json()
+    assert set(suggestions) == {"balanced", *intents}
+    for index, key in enumerate(intents):
+        assert suggestions[key][index] == colors[index]
+    assert all(original != revised for original, revised in zip(colors, suggestions["balanced"]))
+
+    fields = ("foreground_color", "foreground_color_2", "background_color") if len(colors) == 3 else (
+        "foreground_color", "background_color",
+    )
+    for palette in suggestions.values():
+        response = client.post("/api/qr-code", json={
+            "text": "Palette test", "color_mode": color_mode, **dict(zip(fields, palette)),
+        })
+        assert response.status_code == 200
+
+
+def test_transparent_palette_suggestions_keep_destination_fixed():
+    client = create_app().test_client()
+    response = client.post("/api/qr-palette", json={"colors": ["#FFFFFF", "#FFFFFF"], "transparent": True})
+    assert response.status_code == 200
+    suggestions = response.get_json()
+    assert set(suggestions) == {"balanced"}
+    assert suggestions["balanced"][0] != "#FFFFFF"
+    assert suggestions["balanced"][1] == "#FFFFFF"
+
+
 def test_qr_code_endpoint_returns_png_download():
     client = create_app().test_client()
 

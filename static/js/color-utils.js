@@ -2,6 +2,11 @@
 (function () {
   const app = window.QRApp || (window.QRApp = {});
   const hexColorPattern = /^#[0-9a-fA-F]{6}$/;
+  const linearChannel = Array.from({ length: 256 }, (_, value) => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const rgb = color => [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16));
 
   function createColorUtils({ elements }) {
     const fields = {
@@ -35,33 +40,50 @@
       return colors.filter(Boolean);
     }
 
-    function luminance(color) {
-      const channels = [1, 3, 5].map((offset) => parseInt(color.slice(offset, offset + 2), 16) / 255);
-      const [red, green, blue] = channels.map((channel) => (
-        channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
-      ));
+    function luminance(channels) {
+      const [red, green, blue] = channels.map(channel => linearChannel[channel]);
       return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
     }
 
     function contrastingInk(color) {
-      const midpoint = luminance(color) + 0.05;
+      const midpoint = luminance(rgb(color)) + 0.05;
       return 1.05 / midpoint >= midpoint / 0.05 ? "#FFFFFF" : "#000000";
     }
 
-    function hasLowContrast() {
-      const foreground = foregroundColors();
-      const background = elements.backgroundColorField.disabled
-        ? "#FFFFFF"
-        : readColor(elements.backgroundColorField, elements.backgroundHexField);
-      if (!foreground.length || !background) {
+    function palette() {
+      const transparent = elements.backgroundColorField.disabled;
+      const keys = usesGradientColor()
+        ? ["foregroundColor", "foregroundColor2", "backgroundColor"]
+        : ["foregroundColor", "backgroundColor"];
+      const colors = keys.map(key => readColor(...fields[key]));
+      if (transparent) {
+        colors[colors.length - 1] = document.querySelector("#palette-surface").value.toUpperCase();
+      }
+      return colors.every(Boolean) ? { colors, keys, transparent } : null;
+    }
+
+    function hasLowContrast(current = palette()) {
+      if (!current) {
         return false;
       }
-
-      const backgroundLight = luminance(background);
-      const levels = foreground.map(luminance);
-      return levels.some((level) => (
-        (Math.max(level, backgroundLight) + 0.05) / (Math.min(level, backgroundLight) + 0.05) < 3
-      )) || (Math.min(...levels) < backgroundLight && Math.max(...levels) > backgroundLight);
+      const channels = current.colors.map(rgb);
+      const background = luminance(channels.pop()) + 0.05;
+      const insufficient = color => {
+        const light = luminance(color) + 0.05;
+        return Math.max(light, background) / Math.min(light, background) < 3;
+      };
+      if (channels.some(insufficient)) {
+        return true;
+      }
+      if (channels.length === 2) {
+        const [start, end] = channels;
+        for (let step = 1; step < 255; step++) {
+          if (insufficient(start.map((value, index) => Math.floor((value * (255 - step) + end[index] * step) / 255)))) {
+            return true;
+          }
+        }
+      }
+      return false;
     }
 
     function currentColorValues() {
@@ -118,6 +140,7 @@
       hasLowContrast,
       isColorControl,
       normalizeHexColor,
+      palette,
       syncHexFromPicker,
       syncPickerFromHex,
       usesGradientColor,
